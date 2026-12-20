@@ -18,8 +18,13 @@ object LevelGenerator {
         return code
     }
 
-    fun generate(level: Int, seed: Long): GeneratedLevel {
-        val config = LevelConfig.forLevel(level)
+    fun generate(
+        level: Int,
+        seed: Long,
+        configOverride: LevelConfig? = null,
+        laserBias: Float = 0.35f,
+    ): GeneratedLevel {
+        val config = configOverride ?: LevelConfig.forLevel(level)
         val rng = Random(seed xor (level.toLong() * 0x9E3779B9L))
 
         val candidates = buildList {
@@ -90,6 +95,7 @@ object LevelGenerator {
                 firewalls = firewalls,
                 playerPos = START_POS,
                 rng = rng,
+                laserBias = laserBias,
             )
 
             // Guarantee no Sentinel is already aiming a laser at START on turn 0
@@ -147,6 +153,7 @@ object LevelGenerator {
         firewalls: Set<GridPos>,
         playerPos: GridPos,
         rng: Random,
+        laserBias: Float = 0.35f,
     ): List<Sentinel> {
         val reservedDestinations = mutableSetOf<GridPos>()
         val currentPositions = sentinels.map { it.pos }.toSet()
@@ -163,6 +170,7 @@ object LevelGenerator {
                     blockedPositions = otherOccupied,
                     playerPos = playerPos,
                     rng = rng,
+                    laserBias = laserBias,
                 )
                 if (action is SentinelAction.Move) {
                     reservedDestinations.add(action.target)
@@ -179,6 +187,7 @@ object LevelGenerator {
         blockedPositions: Set<GridPos>,
         playerPos: GridPos,
         rng: Random,
+        laserBias: Float,
     ): SentinelAction {
         val validLaserDirs = Direction.entries.mapNotNull { dir ->
             val tiles = computeLaserTiles(sentinel.pos, dir, walls)
@@ -207,7 +216,7 @@ object LevelGenerator {
             laserTowardPlayer != null && !sentinel.lastActionWasLaser -> true
             validMoveDirs.isEmpty() -> true
             validLaserDirs.isEmpty() -> false
-            else -> !sentinel.lastActionWasLaser || rng.nextFloat() < 0.35f
+            else -> !sentinel.lastActionWasLaser || rng.nextFloat() < laserBias
         }
 
         return if (shouldPreferLaser && validLaserDirs.isNotEmpty()) {

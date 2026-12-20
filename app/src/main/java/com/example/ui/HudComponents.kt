@@ -26,14 +26,18 @@ import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.AcUnit
 import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.BrokenImage
 import androidx.compose.material.icons.rounded.Casino
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.PowerOff
 import androidx.compose.material.icons.rounded.Radar
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Tv
+import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -61,6 +65,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.game.ActiveAbility
+import com.example.game.DailyChallengeInfo
+import com.example.game.DailyModifier
+import com.example.game.GameMode
 import com.example.game.SignalHackUiState
 import com.example.game.StatusTone
 import com.example.ui.theme.CoreEmerald
@@ -191,22 +198,26 @@ fun TelemetryStrip(
     integrity: Int,
     maxIntegrity: Int,
     turns: Int,
+    gameMode: GameMode = GameMode.CLASSIC,
+    dailyDateLabel: String? = null,
     modifier: Modifier = Modifier,
 ) {
     Row(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        val isDaily = gameMode == GameMode.DAILY && dailyDateLabel != null
         HudStatCard(
-            label = stringResource(R.string.hud_level_label),
-            value = level.toString().padStart(2, '0'),
+            label = if (isDaily) stringResource(R.string.mode_daily) else stringResource(R.string.hud_level_label),
+            value = if (isDaily) dailyDateLabel else level.toString().padStart(2, '0'),
             accent = CoreGold,
-            modifier = Modifier.weight(0.85f),
+            compactValue = isDaily,
+            modifier = Modifier.weight(0.95f),
         )
         IntegrityHudCard(
             integrity = integrity,
             maxIntegrity = maxIntegrity,
-            modifier = Modifier.weight(1.35f),
+            modifier = Modifier.weight(1.3f),
         )
         HudStatCard(
             label = stringResource(R.string.hud_turns_label),
@@ -222,6 +233,7 @@ private fun HudStatCard(
     label: String,
     value: String,
     accent: Color,
+    compactValue: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val shape = RoundedCornerShape(12.dp)
@@ -230,7 +242,7 @@ private fun HudStatCard(
             .clip(shape)
             .background(CyberSurface.copy(alpha = 0.88f))
             .border(1.dp, CyberGridBorderBright.copy(alpha = 0.7f), shape)
-            .padding(horizontal = 12.dp, vertical = 9.dp),
+            .padding(horizontal = 10.dp, vertical = 9.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
@@ -244,7 +256,7 @@ private fun HudStatCard(
             text = value,
             fontFamily = JetBrainsMonoFontFamily,
             fontWeight = FontWeight.Bold,
-            fontSize = 18.sp,
+            fontSize = if (compactValue) 14.sp else 18.sp,
             color = accent,
             maxLines = 1,
         )
@@ -497,8 +509,10 @@ private fun AbilityButton(
 
 @Composable
 fun UtilityActionRow(
+    isDailyMode: Boolean,
     onRestart: () -> Unit,
     onNewSeed: () -> Unit,
+    onShareDaily: () -> Unit,
     onScores: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -515,14 +529,25 @@ fun UtilityActionRow(
             onClick = onRestart,
             modifier = Modifier.weight(1f),
         )
-        CompactCyberButton(
-            label = stringResource(R.string.btn_new_seed),
-            icon = Icons.Rounded.Casino,
-            accent = NeonCyan,
-            testTag = "new_seed_button",
-            onClick = onNewSeed,
-            modifier = Modifier.weight(1.1f),
-        )
+        if (isDailyMode) {
+            CompactCyberButton(
+                label = stringResource(R.string.btn_share),
+                icon = Icons.Rounded.Share,
+                accent = CoreGold,
+                testTag = "share_daily_button",
+                onClick = onShareDaily,
+                modifier = Modifier.weight(1.1f),
+            )
+        } else {
+            CompactCyberButton(
+                label = stringResource(R.string.btn_new_seed),
+                icon = Icons.Rounded.Casino,
+                accent = NeonCyan,
+                testTag = "new_seed_button",
+                onClick = onNewSeed,
+                modifier = Modifier.weight(1.1f),
+            )
+        }
         CompactCyberButton(
             label = stringResource(R.string.btn_scores),
             icon = Icons.Rounded.EmojiEvents,
@@ -611,6 +636,8 @@ private fun LegendChip(color: Color, label: String) {
 
 @Composable
 fun GridHeaderRow(
+    gameMode: GameMode,
+    onSelectMode: (GameMode) -> Unit,
     firewallsTotal: Int,
     sentinelCount: Int,
     crtEnabled: Boolean,
@@ -629,104 +656,310 @@ fun GridHeaderRow(
     )
     val pillShape = RoundedCornerShape(999.dp)
 
-    Row(
+    Column(
         modifier = modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         Row(
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text(
-                text = stringResource(R.string.grid_network_label),
-                style = MaterialTheme.typography.labelSmall,
-                color = TextMuted,
-            )
+            // Segmented CLASSIC | DAILY toggle pill
             Row(
+                modifier = Modifier
+                    .clip(pillShape)
+                    .background(CyberSurface.copy(alpha = 0.86f))
+                    .border(1.dp, CyberGridBorderBright.copy(alpha = 0.75f), pillShape)
+                    .padding(2.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                ModePillSegment(
+                    label = stringResource(R.string.mode_classic),
+                    selected = gameMode == GameMode.CLASSIC,
+                    accent = NeonCyan,
+                    testTag = "mode_classic_button",
+                    onClick = { onSelectMode(GameMode.CLASSIC) },
+                )
+                ModePillSegment(
+                    label = stringResource(R.string.mode_daily),
+                    selected = gameMode == GameMode.DAILY,
+                    accent = CoreGold,
+                    testTag = "mode_daily_button",
+                    onClick = { onSelectMode(GameMode.DAILY) },
+                )
+            }
+
+            Box(
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .clip(pillShape)
+                    .background(bgColor)
+                    .border(
+                        width = 1.dp,
+                        color = if (crtEnabled) NeonCyan.copy(alpha = 0.62f) else CyberGridBorderBright,
+                        shape = pillShape,
+                    )
+                    .testTag("crt_toggle_button")
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = ripple(color = NeonCyan),
+                        onClick = onToggleCrt,
+                    )
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                contentAlignment = Alignment.Center,
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.LocalFireDepartment,
-                        contentDescription = null,
-                        tint = HazardAmber,
+                        imageVector = Icons.Rounded.Tv,
+                        contentDescription = stringResource(R.string.cd_crt_toggle),
+                        tint = accent,
                         modifier = Modifier.size(12.dp),
                     )
-                    Text(
-                        text = "$firewallsTotal",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = HazardAmber,
-                    )
-                }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Radar,
-                        contentDescription = null,
-                        tint = HazardCrimson,
-                        modifier = Modifier.size(12.dp),
+                    Box(
+                        modifier = Modifier
+                            .size(5.dp)
+                            .background(if (crtEnabled) NeonCyan else TextMuted.copy(alpha = 0.5f), CircleShape)
                     )
                     Text(
-                        text = "$sentinelCount",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = HazardCrimson,
+                        text = if (crtEnabled) {
+                            stringResource(R.string.crt_on_label)
+                        } else {
+                            stringResource(R.string.crt_off_label)
+                        },
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                        color = accent,
+                        maxLines = 1,
                     )
                 }
             }
         }
 
-        Box(
+        Row(
             modifier = Modifier
-                .minimumInteractiveComponentSize()
-                .clip(pillShape)
-                .background(bgColor)
-                .border(
-                    width = 1.dp,
-                    color = if (crtEnabled) NeonCyan.copy(alpha = 0.62f) else CyberGridBorderBright,
-                    shape = pillShape,
-                )
-                .testTag("crt_toggle_button")
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = ripple(color = NeonCyan),
-                    onClick = onToggleCrt,
-                )
-                .padding(horizontal = 10.dp, vertical = 5.dp),
-            contentAlignment = Alignment.Center,
+                .fillMaxWidth()
+                .padding(horizontal = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
+            Text(
+                text = stringResource(R.string.grid_network_label),
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp),
+                color = TextMuted,
+            )
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.Tv,
-                    contentDescription = stringResource(R.string.cd_crt_toggle),
-                    tint = accent,
-                    modifier = Modifier.size(12.dp),
-                )
-                Box(
-                    modifier = Modifier
-                        .size(5.dp)
-                        .background(if (crtEnabled) NeonCyan else TextMuted.copy(alpha = 0.5f), CircleShape)
-                )
-                Text(
-                    text = if (crtEnabled) {
-                        stringResource(R.string.crt_on_label)
-                    } else {
-                        stringResource(R.string.crt_off_label)
-                    },
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                    color = accent,
-                    maxLines = 1,
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.LocalFireDepartment,
+                        contentDescription = null,
+                        tint = HazardAmber,
+                        modifier = Modifier.size(11.dp),
+                    )
+                    Text(
+                        text = "$firewallsTotal FW",
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp),
+                        color = HazardAmber,
+                    )
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Radar,
+                        contentDescription = null,
+                        tint = HazardCrimson,
+                        modifier = Modifier.size(11.dp),
+                    )
+                    Text(
+                        text = "$sentinelCount S",
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp),
+                        color = HazardCrimson,
+                    )
+                }
             }
         }
     }
+}
+
+@Composable
+private fun ModePillSegment(
+    label: String,
+    selected: Boolean,
+    accent: Color,
+    testTag: String,
+    onClick: () -> Unit,
+) {
+    val pillShape = RoundedCornerShape(999.dp)
+    val bg by animateColorAsState(
+        targetValue = if (selected) accent.copy(alpha = 0.20f) else Color.Transparent,
+        animationSpec = tween(200),
+        label = "mode_pill_bg",
+    )
+    val textColor by animateColorAsState(
+        targetValue = if (selected) accent else TextSecondary,
+        animationSpec = tween(200),
+        label = "mode_pill_fg",
+    )
+    Box(
+        modifier = Modifier
+            .minimumInteractiveComponentSize()
+            .clip(pillShape)
+            .background(bg)
+            .border(
+                width = if (selected) 1.dp else 0.dp,
+                color = if (selected) accent.copy(alpha = 0.68f) else Color.Transparent,
+                shape = pillShape,
+            )
+            .testTag(testTag)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = ripple(color = accent),
+                onClick = onClick,
+            )
+            .padding(horizontal = 11.dp, vertical = 5.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = 10.sp,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            ),
+            color = textColor,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+fun DailyModifierBanner(
+    info: DailyChallengeInfo,
+    streak: Int,
+    todayCleared: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(12.dp)
+    val mod = info.modifier
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(
+                Brush.horizontalGradient(
+                    colors = listOf(
+                        CoreGold.copy(alpha = 0.14f),
+                        CyberSurface.copy(alpha = 0.90f),
+                        HazardAmber.copy(alpha = 0.10f),
+                    )
+                )
+            )
+            .border(
+                width = 1.1.dp,
+                brush = Brush.horizontalGradient(
+                    colors = listOf(
+                        CoreGold.copy(alpha = 0.68f),
+                        HazardAmber.copy(alpha = 0.42f),
+                    )
+                ),
+                shape = shape,
+            )
+            .testTag("daily_modifier_banner")
+            .padding(horizontal = 11.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .clip(RoundedCornerShape(9.dp))
+                .background(CoreGold.copy(alpha = 0.18f))
+                .border(1.dp, CoreGold.copy(alpha = 0.55f), RoundedCornerShape(9.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = dailyModifierIcon(mod),
+                contentDescription = null,
+                tint = CoreGold,
+                modifier = Modifier.size(18.dp),
+            )
+        }
+
+        Column(modifier = Modifier.weight(1f)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = mod.title,
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                    color = CoreGold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = "${info.shortDateLabel} • #${info.seedCode}",
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                    color = TextSecondary,
+                    maxLines = 1,
+                )
+            }
+            Text(
+                text = mod.ruleSummary,
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                color = TextPrimary.copy(alpha = 0.88f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+
+        Row(
+            modifier = Modifier
+                .clip(RoundedCornerShape(8.dp))
+                .background(
+                    if (todayCleared) CoreEmerald.copy(alpha = 0.18f) else CoreGold.copy(alpha = 0.14f)
+                )
+                .border(
+                    width = 1.dp,
+                    color = if (todayCleared) CoreEmerald.copy(alpha = 0.55f) else CoreGold.copy(alpha = 0.45f),
+                    shape = RoundedCornerShape(8.dp),
+                )
+                .padding(horizontal = 7.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            Icon(
+                imageVector = if (todayCleared) Icons.Rounded.CheckCircle else Icons.Rounded.LocalFireDepartment,
+                contentDescription = null,
+                tint = if (todayCleared) CoreEmerald else CoreGold,
+                modifier = Modifier.size(12.dp),
+            )
+            Text(
+                text = "$streak",
+                fontFamily = JetBrainsMonoFontFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 12.sp,
+                color = if (todayCleared) CoreEmerald else CoreGold,
+            )
+        }
+    }
+}
+
+private fun dailyModifierIcon(modifier: DailyModifier): ImageVector = when (modifier) {
+    DailyModifier.GLASS_KERNEL -> Icons.Rounded.BrokenImage
+    DailyModifier.EMP_BLACKOUT -> Icons.Rounded.AcUnit
+    DailyModifier.PHASE_LOCK -> Icons.Rounded.Bolt
+    DailyModifier.SENTINEL_SURGE -> Icons.Rounded.Radar
+    DailyModifier.FIREWALL_STORM -> Icons.Rounded.LocalFireDepartment
+    DailyModifier.UNPLUGGED -> Icons.Rounded.PowerOff
+    DailyModifier.OVERCHARGED_OPTICS -> Icons.Rounded.Visibility
 }

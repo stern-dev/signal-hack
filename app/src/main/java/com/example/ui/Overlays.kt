@@ -19,6 +19,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Casino
 import androidx.compose.material.icons.rounded.Diamond
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -26,6 +27,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,6 +41,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.game.GameMode
 import com.example.game.SignalHackUiState
 import com.example.ui.theme.CoreEmerald
 import com.example.ui.theme.CoreGold
@@ -57,7 +60,11 @@ fun VictoryOverlay(
     state: SignalHackUiState,
     onNextSector: () -> Unit,
     onReplaySeed: () -> Unit,
+    onShareDaily: () -> Unit = {},
+    onPlayClassic: () -> Unit = {},
 ) {
+    val isDaily = state.gameMode == GameMode.DAILY
+    val dailyInfo = state.dailyChallenge
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -77,7 +84,7 @@ fun VictoryOverlay(
                 .border(1.8.dp, Brush.linearGradient(listOf(CoreGold, CoreEmerald)), shape)
                 .padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Box(
                 modifier = Modifier
@@ -95,17 +102,37 @@ fun VictoryOverlay(
                 )
             }
             Text(
-                text = stringResource(R.string.victory_title),
+                text = if (isDaily) stringResource(R.string.daily_victory_title) else stringResource(R.string.victory_title),
                 style = MaterialTheme.typography.headlineMedium,
                 color = CoreGold,
                 textAlign = TextAlign.Center,
             )
             Text(
-                text = stringResource(R.string.victory_subtitle, state.level),
+                text = if (isDaily && dailyInfo != null) {
+                    stringResource(R.string.daily_victory_subtitle, dailyInfo.shortDateLabel, dailyInfo.seedCode)
+                } else {
+                    stringResource(R.string.victory_subtitle, state.level)
+                },
                 style = MaterialTheme.typography.bodyMedium,
                 color = TextSecondary,
                 textAlign = TextAlign.Center,
             )
+
+            if (isDaily && dailyInfo != null) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(CoreGold.copy(alpha = 0.14f))
+                        .border(1.dp, CoreGold.copy(alpha = 0.52f), RoundedCornerShape(8.dp))
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                ) {
+                    Text(
+                        text = dailyInfo.modifier.title,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = CoreGold,
+                    )
+                }
+            }
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -113,7 +140,11 @@ fun VictoryOverlay(
             ) {
                 OutcomeMetric("TURNS", state.turn.toString().padStart(2, '0'), NeonCyan, Modifier.weight(1f))
                 OutcomeMetric("INTEGRITY", "${state.integrity}/${state.maxIntegrity}", CoreEmerald, Modifier.weight(1f))
-                OutcomeMetric("BEST", maxOf(state.bestLevel, state.level).toString().padStart(2, '0'), CoreGold, Modifier.weight(1f))
+                if (isDaily) {
+                    OutcomeMetric("STREAK", state.dailyStats.currentStreak.toString().padStart(2, '0'), CoreGold, Modifier.weight(1f))
+                } else {
+                    OutcomeMetric("BEST", maxOf(state.bestLevel, state.level).toString().padStart(2, '0'), CoreGold, Modifier.weight(1f))
+                }
             }
 
             if (state.isNewRecordOnWin || state.restoredIntegrityOnWin) {
@@ -155,22 +186,44 @@ fun VictoryOverlay(
                 }
             }
 
-            Button(
-                onClick = onNextSector,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 50.dp)
-                    .testTag("next_sector_button"),
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = CoreEmerald,
-                    contentColor = TextOnNeon,
-                ),
-            ) {
-                Text(
-                    text = stringResource(R.string.btn_next_sector),
-                    style = MaterialTheme.typography.labelLarge,
-                )
+            if (isDaily) {
+                Button(
+                    onClick = onShareDaily,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 50.dp)
+                        .testTag("victory_share_button"),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = CoreGold,
+                        contentColor = TextOnNeon,
+                    ),
+                ) {
+                    Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.size(6.dp))
+                    Text(
+                        text = stringResource(R.string.btn_share_run),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
+            } else {
+                Button(
+                    onClick = onNextSector,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 50.dp)
+                        .testTag("next_sector_button"),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = CoreEmerald,
+                        contentColor = TextOnNeon,
+                    ),
+                ) {
+                    Text(
+                        text = stringResource(R.string.btn_next_sector),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
             }
 
             OutlinedButton(
@@ -190,6 +243,21 @@ fun VictoryOverlay(
                     color = TextSecondary,
                 )
             }
+
+            if (isDaily) {
+                TextButton(
+                    onClick = onPlayClassic,
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("victory_play_classic_button"),
+                ) {
+                    Text(
+                        text = stringResource(R.string.btn_play_classic),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = NeonCyan,
+                    )
+                }
+            }
         }
     }
 }
@@ -199,7 +267,10 @@ fun DefeatOverlay(
     state: SignalHackUiState,
     onRetrySeed: () -> Unit,
     onNewSeed: () -> Unit,
+    onPlayClassic: () -> Unit = {},
 ) {
+    val isDaily = state.gameMode == GameMode.DAILY
+    val dailyInfo = state.dailyChallenge
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -219,7 +290,7 @@ fun DefeatOverlay(
                 .border(1.8.dp, HazardCrimson, shape)
                 .padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Box(
                 modifier = Modifier
@@ -237,23 +308,47 @@ fun DefeatOverlay(
                 )
             }
             Text(
-                text = stringResource(R.string.defeat_title),
+                text = if (isDaily) stringResource(R.string.daily_defeat_title) else stringResource(R.string.defeat_title),
                 style = MaterialTheme.typography.headlineMedium,
                 color = HazardCrimson,
                 textAlign = TextAlign.Center,
             )
             Text(
-                text = stringResource(R.string.defeat_subtitle, state.level),
+                text = if (isDaily && dailyInfo != null) {
+                    stringResource(R.string.daily_defeat_subtitle, dailyInfo.shortDateLabel)
+                } else {
+                    stringResource(R.string.defeat_subtitle, state.level)
+                },
                 style = MaterialTheme.typography.bodyMedium,
                 color = TextSecondary,
                 textAlign = TextAlign.Center,
             )
 
+            if (isDaily && dailyInfo != null) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(CoreGold.copy(alpha = 0.14f))
+                        .border(1.dp, CoreGold.copy(alpha = 0.52f), RoundedCornerShape(8.dp))
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                ) {
+                    Text(
+                        text = dailyInfo.modifier.title,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = CoreGold,
+                    )
+                }
+            }
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                OutcomeMetric("SECTOR", state.level.toString().padStart(2, '0'), HazardAmber, Modifier.weight(1f))
+                if (isDaily && dailyInfo != null) {
+                    OutcomeMetric("DAILY", dailyInfo.shortDateLabel, HazardAmber, Modifier.weight(1f))
+                } else {
+                    OutcomeMetric("SECTOR", state.level.toString().padStart(2, '0'), HazardAmber, Modifier.weight(1f))
+                }
                 OutcomeMetric("TURNS", state.turn.toString().padStart(2, '0'), NeonCyan, Modifier.weight(1f))
                 OutcomeMetric("SEED", "#${state.seedCode}", TextPrimary, Modifier.weight(1f))
             }
@@ -278,22 +373,40 @@ fun DefeatOverlay(
                 )
             }
 
-            OutlinedButton(
-                onClick = onNewSeed,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 48.dp)
-                    .testTag("defeat_new_seed_button"),
-                shape = RoundedCornerShape(12.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, NeonCyan.copy(alpha = 0.55f)),
-            ) {
-                Icon(Icons.Rounded.Casino, contentDescription = null, tint = NeonCyan, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.size(6.dp))
-                Text(
-                    text = stringResource(R.string.btn_new_seed),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = NeonCyan,
-                )
+            if (isDaily) {
+                OutlinedButton(
+                    onClick = onPlayClassic,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("defeat_play_classic_button"),
+                    shape = RoundedCornerShape(12.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, NeonCyan.copy(alpha = 0.55f)),
+                ) {
+                    Text(
+                        text = stringResource(R.string.btn_play_classic),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = NeonCyan,
+                    )
+                }
+            } else {
+                OutlinedButton(
+                    onClick = onNewSeed,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("defeat_new_seed_button"),
+                    shape = RoundedCornerShape(12.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, NeonCyan.copy(alpha = 0.55f)),
+                ) {
+                    Icon(Icons.Rounded.Casino, contentDescription = null, tint = NeonCyan, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.size(6.dp))
+                    Text(
+                        text = stringResource(R.string.btn_new_seed),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = NeonCyan,
+                    )
+                }
             }
         }
     }

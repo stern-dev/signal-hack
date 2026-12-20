@@ -55,6 +55,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.game.DailyStatsSummary
 import com.example.game.HighScoresSummary
 import com.example.game.MAX_INTEGRITY
 import com.example.game.SectorRecord
@@ -75,6 +76,7 @@ import com.example.ui.theme.TextSecondary
 @Composable
 fun HighScoresModal(
     summary: HighScoresSummary,
+    dailyStats: DailyStatsSummary = DailyStatsSummary(),
     onDismiss: () -> Unit,
     onClearScores: () -> Unit,
 ) {
@@ -201,6 +203,36 @@ fun HighScoresModal(
                 ScoreKpiCard(
                     label = stringResource(R.string.scores_kpi_cleared),
                     value = summary.totalCleared.toString().padStart(2, '0'),
+                    accent = CoreEmerald,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+
+            // Daily Challenge KPI Strip
+            Text(
+                text = stringResource(R.string.daily_archive_label),
+                style = MaterialTheme.typography.labelSmall,
+                color = CoreGold.copy(alpha = 0.85f),
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                ScoreKpiCard(
+                    label = stringResource(R.string.daily_kpi_streak),
+                    value = dailyStats.currentStreak.toString().padStart(2, '0'),
+                    accent = CoreGold,
+                    modifier = Modifier.weight(1f),
+                )
+                ScoreKpiCard(
+                    label = stringResource(R.string.daily_kpi_today),
+                    value = dailyStats.todayBestTurns?.toString()?.padStart(2, '0') ?: "--",
+                    accent = NeonCyan,
+                    modifier = Modifier.weight(1f),
+                )
+                ScoreKpiCard(
+                    label = stringResource(R.string.daily_kpi_days),
+                    value = dailyStats.totalDaysCleared.toString().padStart(2, '0'),
                     accent = CoreEmerald,
                     modifier = Modifier.weight(1f),
                 )

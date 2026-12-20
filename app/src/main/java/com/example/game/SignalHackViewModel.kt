@@ -17,6 +17,7 @@ class SignalHackViewModel(application: Application) : AndroidViewModel(applicati
 
     private val prefs = application.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     private val highScoreRepository = HighScoreRepository(prefs)
+    private val dailyStatsRepository = DailyStatsRepository(prefs)
     private val soundEngine = SoundEngine(initialMuted = prefs.getBoolean(KEY_MUTED, false))
 
     private val _uiState = MutableStateFlow(SignalHackUiState())
@@ -24,17 +25,23 @@ class SignalHackViewModel(application: Application) : AndroidViewModel(applicati
 
     private var turnRng: Random = Random(1001L)
     private var nextBurstId: Long = 1L
+    private var savedClassicState: SignalHackUiState? = null
 
     init {
         val summary = highScoreRepository.getSummary()
         val tutorialCompleted = prefs.getBoolean(KEY_TUTORIAL_COMPLETED, false)
         val crtEnabled = prefs.getBoolean(KEY_CRT_ENABLED, true)
+        val today = DailyChallengeProvider.currentUtcEpochDay()
+        val dailyInfo = DailyChallengeProvider.forEpochDay(today)
+        val dailyStats = dailyStatsRepository.getSummary(today)
         val initialSeed = generateRandomSeed()
         loadLevel(
             level = 1,
             seed = initialSeed,
             integrity = MAX_INTEGRITY,
             highScores = summary,
+            dailyChallenge = dailyInfo,
+            dailyStats = dailyStats,
             isMuted = soundEngine.isMuted,
             crtEnabled = crtEnabled,
             showTutorial = !tutorialCompleted,
@@ -108,7 +115,13 @@ class SignalHackViewModel(application: Application) : AndroidViewModel(applicati
         }
         if (state.empCharges <= 0) {
             soundEngine.playInvalid()
-            pushStatus("EMP Freeze depleted for this sector.", StatusTone.WARNING)
+            val modName = state.dailyChallenge?.modifier?.title
+            val message = if (state.gameMode == GameMode.DAILY && modName != null) {
+                "EMP Freeze offline under $modName."
+            } else {
+                "EMP Freeze depleted for this sector."
+            }
+            pushStatus(message, StatusTone.WARNING)
             return
         }
         if (state.sentinels.none { it.stunTurns == 0 }) {
@@ -142,7 +155,13 @@ class SignalHackViewModel(application: Application) : AndroidViewModel(applicati
         }
         if (state.phaseCharges <= 0) {
             soundEngine.playInvalid()
-            pushStatus("Phase Shift depleted for this sector.", StatusTone.WARNING)
+            val modName = state.dailyChallenge?.modifier?.title
+            val message = if (state.gameMode == GameMode.DAILY && modName != null) {
+                "Phase Shift offline under $modName."
+            } else {
+                "Phase Shift depleted for this sector."
+            }
+            pushStatus(message, StatusTone.WARNING)
             return
         }
         soundEngine.playButton()
@@ -155,14 +174,98 @@ class SignalHackViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
+    fun switchGameMode(targetMode: GameMode) {
+        val current = _uiState.value
+        if (current.gameMode == targetMode) return
+        soundEngine.playButton()
+        val today = DailyChallengeProvider.currentUtcEpochDay()
+        val dailyInfo = DailyChallengeProvider.forEpochDay(today)
+        val dailyStats = dailyStatsRepository.getSummary(today)
+        val refreshedScores = highScoreRepository.getSummary()
+
+        if (targetMode == GameMode.DAILY) {
+            savedClassicState = current
+            loadDaily(
+                info = dailyInfo,
+                highScores = refreshedScores,
+                dailyStats = dailyStats,
+                isMuted = current.isMuted,
+                crtEnabled = current.crtEnabled,
+            )
+        } else {
+            val restored = savedClassicState
+            savedClassicState = null
+            if (restored != null) {
+                turnRng = Random(restored.seed xor (restored.level.toLong() * 0x517CC1B7L))
+                _uiState.value = restored.copy(
+                    highScores = refreshedScores,
+                    bestLevel = refreshedScores.bestLevel,
+                    dailyChallenge = dailyInfo,
+                    dailyStats = dailyStats,
+                    isMuted = current.isMuted,
+                    crtEnabled = current.crtEnabled,
+                    showTutorial = false,
+                    showHighScores = false,
+                )
+            } else {
+                loadLevel(
+                    level = 1,
+                    seed = generateRandomSeed(),
+                    integrity = MAX_INTEGRITY,
+                    highScores = refreshedScores,
+                    dailyChallenge = dailyInfo,
+                    dailyStats = dailyStats,
+                    isMuted = current.isMuted,
+                    crtEnabled = current.crtEnabled,
+                )
+            }
+        }
+    }
+
+    fun buildDailyShareText(): String {
+        val state = _uiState.value
+        val today = DailyChallengeProvider.currentUtcEpochDay()
+        val info = state.dailyChallenge ?: DailyChallengeProvider.forEpochDay(today)
+        val stats = state.dailyStats
+        val (turns, integrity) = when {
+            state.gameMode == GameMode.DAILY && state.phase == GamePhase.VICTORY ->
+                state.turn to state.integrity
+            stats.todayCleared ->
+                stats.todayBestTurns to stats.todayBestIntegrity
+            else -> null to null
+        }
+        return DailyChallengeProvider.buildShareText(
+            info = info,
+            turns = turns,
+            integrity = integrity,
+            maxIntegrity = info.modifier.maxIntegrity,
+            streak = stats.currentStreak,
+        )
+    }
+
     fun restartCurrentSeed() {
         soundEngine.playButton()
         val state = _uiState.value
+        if (state.gameMode == GameMode.DAILY) {
+            val today = DailyChallengeProvider.currentUtcEpochDay()
+            val info = DailyChallengeProvider.forEpochDay(today)
+            val stats = dailyStatsRepository.getSummary(today)
+            loadDaily(
+                info = info,
+                highScores = state.highScores,
+                dailyStats = stats,
+                isMuted = state.isMuted,
+                crtEnabled = state.crtEnabled,
+            )
+            return
+        }
         loadLevel(
             level = state.level,
             seed = state.seed,
             integrity = MAX_INTEGRITY,
             highScores = state.highScores,
+            dailyChallenge = state.dailyChallenge,
+            dailyStats = state.dailyStats,
             isMuted = state.isMuted,
             crtEnabled = state.crtEnabled,
         )
@@ -171,6 +274,17 @@ class SignalHackViewModel(application: Application) : AndroidViewModel(applicati
     fun startNewSeed() {
         soundEngine.playButton()
         val state = _uiState.value
+        if (state.gameMode == GameMode.DAILY) {
+            val today = DailyChallengeProvider.currentUtcEpochDay()
+            loadDaily(
+                info = DailyChallengeProvider.forEpochDay(today),
+                highScores = state.highScores,
+                dailyStats = dailyStatsRepository.getSummary(today),
+                isMuted = state.isMuted,
+                crtEnabled = state.crtEnabled,
+            )
+            return
+        }
         val nextSeed = generateRandomSeed()
         val targetLevel = if (state.phase == GamePhase.DEFEAT) 1 else state.level
         loadLevel(
@@ -178,14 +292,20 @@ class SignalHackViewModel(application: Application) : AndroidViewModel(applicati
             seed = nextSeed,
             integrity = MAX_INTEGRITY,
             highScores = state.highScores,
+            dailyChallenge = state.dailyChallenge,
+            dailyStats = state.dailyStats,
             isMuted = state.isMuted,
             crtEnabled = state.crtEnabled,
         )
     }
 
     fun advanceNextSector() {
-        soundEngine.playButton()
         val state = _uiState.value
+        if (state.gameMode == GameMode.DAILY) {
+            switchGameMode(GameMode.CLASSIC)
+            return
+        }
+        soundEngine.playButton()
         val nextLevel = state.level + 1
         val nextIntegrity = (state.integrity + if (state.restoredIntegrityOnWin) 1 else 0)
             .coerceAtMost(MAX_INTEGRITY)
@@ -195,6 +315,8 @@ class SignalHackViewModel(application: Application) : AndroidViewModel(applicati
             seed = generateRandomSeed(),
             integrity = nextIntegrity,
             highScores = refreshedScores,
+            dailyChallenge = state.dailyChallenge,
+            dailyStats = state.dailyStats,
             isMuted = state.isMuted,
             crtEnabled = state.crtEnabled,
         )
@@ -228,9 +350,11 @@ class SignalHackViewModel(application: Application) : AndroidViewModel(applicati
 
     fun openHighScores() {
         soundEngine.playButton()
+        val today = DailyChallengeProvider.currentUtcEpochDay()
         _uiState.update {
             it.copy(
                 highScores = highScoreRepository.getSummary(),
+                dailyStats = dailyStatsRepository.getSummary(today),
                 showHighScores = true,
             )
         }
@@ -520,12 +644,19 @@ class SignalHackViewModel(application: Application) : AndroidViewModel(applicati
 
             // Recompute fresh telegraphs for the next turn
             val allFirewalls = state.hiddenFirewalls + state.revealedFirewalls
+            val isDaily = state.gameMode == GameMode.DAILY
+            val laserBias = if (isDaily) {
+                state.dailyChallenge?.modifier?.laserBias ?: 0.35f
+            } else {
+                0.35f
+            }
             val nextTelegraphedSentinels = LevelGenerator.assignAllTelegraphs(
                 sentinels = movedSentinels,
                 walls = state.walls,
                 firewalls = allFirewalls,
                 playerPos = finalPlayerPos,
                 rng = turnRng,
+                laserBias = laserBias,
             )
 
             val defeated = newIntegrity <= 0
@@ -533,14 +664,15 @@ class SignalHackViewModel(application: Application) : AndroidViewModel(applicati
 
             val (statusMsg, statusTone, logLine) = when {
                 defeated -> Triple("Integrity collapsed — signal lost.", StatusTone.DANGER, "T${state.turn}: Signal Lost")
+                won && isDaily -> Triple("Daily Core breached! Streak updated.", StatusTone.SUCCESS, "T${state.turn}: DAILY BREACHED")
                 won -> Triple("Core breached! Sector cleared.", StatusTone.SUCCESS, "T${state.turn}: CORE BREACHED")
                 hitByLaser -> Triple("Sentinel laser hit! -1 Integrity & knocked back.", StatusTone.DANGER, "T${state.turn}: Laser hit (-1 Integrity)")
                 hitByCollision -> Triple("Intercepted by Sentinel! -1 Integrity & knocked back.", StatusTone.DANGER, "T${state.turn}: Sentinel collision (-1)")
                 else -> Triple(state.statusMessage, state.statusTone, null)
             }
 
-            val restoreOnWin = won && newIntegrity < MAX_INTEGRITY
-            val recordResult = if (won) {
+            val restoreOnWin = !isDaily && won && newIntegrity < state.maxIntegrity
+            val classicRecordResult = if (won && !isDaily) {
                 highScoreRepository.recordSectorClear(
                     level = state.level,
                     turns = state.turn,
@@ -550,9 +682,23 @@ class SignalHackViewModel(application: Application) : AndroidViewModel(applicati
             } else {
                 null
             }
+            val dailyRecordResult = if (won && isDaily) {
+                val epochDay = state.dailyChallenge?.epochDay
+                    ?: DailyChallengeProvider.currentUtcEpochDay()
+                dailyStatsRepository.recordDailyClear(
+                    todayEpochDay = epochDay,
+                    turns = state.turn,
+                    integrity = newIntegrity,
+                )
+            } else {
+                null
+            }
+            val isNewRecord = classicRecordResult?.isNewRecord
+                ?: dailyRecordResult?.isNewBest
+                ?: false
 
             if (won) {
-                soundEngine.playVictory(isNewRecord = recordResult?.isNewRecord ?: false)
+                soundEngine.playVictory(isNewRecord = isNewRecord)
             } else if (defeated) {
                 soundEngine.playGameOver()
             }
@@ -578,9 +724,10 @@ class SignalHackViewModel(application: Application) : AndroidViewModel(applicati
                         else -> GamePhase.PLAYING
                     },
                     restoredIntegrityOnWin = restoreOnWin,
-                    isNewRecordOnWin = recordResult?.isNewRecord ?: false,
-                    highScores = recordResult?.summary ?: it.highScores,
-                    bestLevel = recordResult?.summary?.bestLevel ?: it.bestLevel,
+                    isNewRecordOnWin = isNewRecord,
+                    highScores = classicRecordResult?.summary ?: it.highScores,
+                    bestLevel = classicRecordResult?.summary?.bestLevel ?: it.bestLevel,
+                    dailyStats = dailyRecordResult?.summary ?: it.dailyStats,
                     damageFlashTick = if (tookSentinelHit) it.damageFlashTick + 1 else it.damageFlashTick,
                     shakeTick = if (tookSentinelHit) it.shakeTick + 1 else it.shakeTick,
                     statusMessage = if (tookSentinelHit || won || defeated) statusMsg else "Your turn — watch Sentinel telegraphs.",
@@ -591,11 +738,71 @@ class SignalHackViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
+    private fun loadDaily(
+        info: DailyChallengeInfo,
+        highScores: HighScoresSummary,
+        dailyStats: DailyStatsSummary,
+        isMuted: Boolean,
+        crtEnabled: Boolean,
+    ) {
+        val mod = info.modifier
+        turnRng = Random(info.seed xor 0xDA117C0DL)
+        val generated = LevelGenerator.generate(
+            level = 0,
+            seed = info.seed,
+            configOverride = info.toLevelConfig(),
+            laserBias = mod.laserBias,
+        )
+        _uiState.value = SignalHackUiState(
+            level = 1,
+            seed = info.seed,
+            seedCode = info.seedCode,
+            bestLevel = highScores.bestLevel,
+            integrity = mod.maxIntegrity,
+            maxIntegrity = mod.maxIntegrity,
+            turn = 0,
+            phase = GamePhase.PLAYING,
+            activeAbility = ActiveAbility.NONE,
+            empCharges = mod.empCharges,
+            phaseCharges = mod.phaseCharges,
+            playerPos = START_POS,
+            previousPlayerPos = START_POS,
+            walls = generated.walls,
+            hiddenFirewalls = generated.firewalls,
+            revealedFirewalls = emptySet(),
+            revealedClues = generated.initialClues,
+            visitedTiles = setOf(START_POS),
+            sentinels = generated.sentinels,
+            activeLasers = emptyList(),
+            phaseTrail = emptyList(),
+            pendingBursts = emptyList(),
+            statusMessage = "Daily ${info.shortDateLabel}: ${mod.title}",
+            statusTone = StatusTone.ACCENT,
+            showTutorial = false,
+            isTutorialReplay = false,
+            crtEnabled = crtEnabled,
+            isMuted = isMuted,
+            restoredIntegrityOnWin = false,
+            isNewRecordOnWin = false,
+            highScores = highScores,
+            showHighScores = false,
+            gameMode = GameMode.DAILY,
+            dailyChallenge = info,
+            dailyStats = dailyStats,
+            firewallsTotal = generated.config.firewallCount,
+            sentinelCount = generated.config.sentinelCount,
+            wallCount = generated.config.wallCount,
+            recentLog = listOf("DAILY ${info.isoDate} [${mod.title}] #${info.seedCode}"),
+        )
+    }
+
     private fun loadLevel(
         level: Int,
         seed: Long,
         integrity: Int,
         highScores: HighScoresSummary,
+        dailyChallenge: DailyChallengeInfo?,
+        dailyStats: DailyStatsSummary,
         isMuted: Boolean,
         crtEnabled: Boolean,
         showTutorial: Boolean = false,
@@ -637,6 +844,9 @@ class SignalHackViewModel(application: Application) : AndroidViewModel(applicati
             isNewRecordOnWin = false,
             highScores = highScores,
             showHighScores = false,
+            gameMode = GameMode.CLASSIC,
+            dailyChallenge = dailyChallenge,
+            dailyStats = dailyStats,
             firewallsTotal = generated.config.firewallCount,
             sentinelCount = generated.config.sentinelCount,
             wallCount = generated.config.wallCount,

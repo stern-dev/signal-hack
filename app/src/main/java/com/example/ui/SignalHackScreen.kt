@@ -1,5 +1,7 @@
 package com.example.ui
 
+import android.content.Context
+import android.content.Intent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -48,14 +50,17 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.game.Direction
+import com.example.game.GameMode
 import com.example.game.GamePhase
 import com.example.game.SignalHackUiState
 import com.example.game.SignalHackViewModel
@@ -73,6 +78,11 @@ fun SignalHackScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val haptic = LocalHapticFeedback.current
+    val context = LocalContext.current
+    val shareChooserTitle = stringResource(R.string.share_chooser_title)
+    val onShareDaily: () -> Unit = {
+        shareText(context, viewModel.buildDailyShareText(), shareChooserTitle)
+    }
     val focusRequester = remember { FocusRequester() }
 
     LaunchedEffect(Unit) {
@@ -173,12 +183,14 @@ fun SignalHackScreen(
                 WideCommandDeckLayout(
                     state = state,
                     viewModel = viewModel,
+                    onShareDaily = onShareDaily,
                     onTapFeedback = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) },
                 )
             } else {
                 CompactHandheldLayout(
                     state = state,
                     viewModel = viewModel,
+                    onShareDaily = onShareDaily,
                     onTapFeedback = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) },
                 )
             }
@@ -203,6 +215,7 @@ fun SignalHackScreen(
         ) {
             HighScoresModal(
                 summary = state.highScores,
+                dailyStats = state.dailyStats,
                 onDismiss = viewModel::closeHighScores,
                 onClearScores = viewModel::clearHighScores,
             )
@@ -217,6 +230,8 @@ fun SignalHackScreen(
                 state = state,
                 onNextSector = viewModel::advanceNextSector,
                 onReplaySeed = viewModel::restartCurrentSeed,
+                onShareDaily = onShareDaily,
+                onPlayClassic = { viewModel.switchGameMode(GameMode.CLASSIC) },
             )
         }
 
@@ -229,6 +244,7 @@ fun SignalHackScreen(
                 state = state,
                 onRetrySeed = viewModel::restartCurrentSeed,
                 onNewSeed = viewModel::startNewSeed,
+                onPlayClassic = { viewModel.switchGameMode(GameMode.CLASSIC) },
             )
         }
     }
@@ -238,6 +254,7 @@ fun SignalHackScreen(
 private fun CompactHandheldLayout(
     state: SignalHackUiState,
     viewModel: SignalHackViewModel,
+    onShareDaily: () -> Unit,
     onTapFeedback: () -> Unit,
 ) {
     Column(
@@ -245,7 +262,7 @@ private fun CompactHandheldLayout(
             .fillMaxSize()
             .verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(9.dp),
     ) {
         TopBrandBar(
             seedCode = state.seedCode,
@@ -259,7 +276,21 @@ private fun CompactHandheldLayout(
             integrity = state.integrity,
             maxIntegrity = state.maxIntegrity,
             turns = state.turn,
+            gameMode = state.gameMode,
+            dailyDateLabel = state.dailyChallenge?.shortDateLabel,
         )
+
+        AnimatedVisibility(
+            visible = state.gameMode == GameMode.DAILY && state.dailyChallenge != null,
+        ) {
+            state.dailyChallenge?.let { info ->
+                DailyModifierBanner(
+                    info = info,
+                    streak = state.dailyStats.currentStreak,
+                    todayCleared = state.dailyStats.todayCleared,
+                )
+            }
+        }
 
         StatusBanner(
             message = state.statusMessage,
@@ -275,6 +306,11 @@ private fun CompactHandheldLayout(
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             GridHeaderRow(
+                gameMode = state.gameMode,
+                onSelectMode = { mode ->
+                    onTapFeedback()
+                    viewModel.switchGameMode(mode)
+                },
                 firewallsTotal = state.firewallsTotal,
                 sentinelCount = state.sentinelCount,
                 crtEnabled = state.crtEnabled,
@@ -306,8 +342,10 @@ private fun CompactHandheldLayout(
         )
 
         UtilityActionRow(
+            isDailyMode = state.gameMode == GameMode.DAILY,
             onRestart = viewModel::restartCurrentSeed,
             onNewSeed = viewModel::startNewSeed,
+            onShareDaily = onShareDaily,
             onScores = viewModel::openHighScores,
             modifier = Modifier.widthIn(max = 460.dp),
         )
@@ -324,6 +362,7 @@ private fun CompactHandheldLayout(
 private fun WideCommandDeckLayout(
     state: SignalHackUiState,
     viewModel: SignalHackViewModel,
+    onShareDaily: () -> Unit,
     onTapFeedback: () -> Unit,
 ) {
     Row(
@@ -331,7 +370,7 @@ private fun WideCommandDeckLayout(
         horizontalArrangement = Arrangement.spacedBy(20.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Left: Large centered 6x6 tactical grid with compact CRT pill header
+        // Left: Large centered 6x6 tactical grid with mode toggle + CRT pill header
         Box(
             modifier = Modifier
                 .weight(1.15f)
@@ -343,6 +382,11 @@ private fun WideCommandDeckLayout(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 GridHeaderRow(
+                    gameMode = state.gameMode,
+                    onSelectMode = { mode ->
+                        onTapFeedback()
+                        viewModel.switchGameMode(mode)
+                    },
                     firewallsTotal = state.firewallsTotal,
                     sentinelCount = state.sentinelCount,
                     crtEnabled = state.crtEnabled,
@@ -380,7 +424,20 @@ private fun WideCommandDeckLayout(
                 integrity = state.integrity,
                 maxIntegrity = state.maxIntegrity,
                 turns = state.turn,
+                gameMode = state.gameMode,
+                dailyDateLabel = state.dailyChallenge?.shortDateLabel,
             )
+            AnimatedVisibility(
+                visible = state.gameMode == GameMode.DAILY && state.dailyChallenge != null,
+            ) {
+                state.dailyChallenge?.let { info ->
+                    DailyModifierBanner(
+                        info = info,
+                        streak = state.dailyStats.currentStreak,
+                        todayCleared = state.dailyStats.todayCleared,
+                    )
+                }
+            }
             StatusBanner(
                 message = state.statusMessage,
                 tone = state.statusTone,
@@ -397,8 +454,10 @@ private fun WideCommandDeckLayout(
                 },
             )
             UtilityActionRow(
+                isDailyMode = state.gameMode == GameMode.DAILY,
                 onRestart = viewModel::restartCurrentSeed,
                 onNewSeed = viewModel::startNewSeed,
+                onShareDaily = onShareDaily,
                 onScores = viewModel::openHighScores,
             )
             CompactLegendRow()
@@ -406,6 +465,17 @@ private fun WideCommandDeckLayout(
             Spacer(modifier = Modifier.height(4.dp))
         }
     }
+}
+
+private fun shareText(context: Context, text: String, chooserTitle: String) {
+    val sendIntent = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_TEXT, text)
+    }
+    val chooser = Intent.createChooser(sendIntent, chooserTitle).apply {
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    runCatching { context.startActivity(chooser) }
 }
 
 @Composable

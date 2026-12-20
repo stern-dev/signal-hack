@@ -123,4 +123,19 @@
     <string name="scores_clear_confirm_yes">CONFIRM</string>
     <string name="scores_new_record">NEW RECORD</string>
     <string name="cd_close_scores">Close high scores modal</string>
+
+    <string name="mode_classic">CLASSIC</string>
+    <string name="mode_daily">DAILY</string>
+    <string name="btn_share">SHARE</string>
+    <string name="btn_share_run">SHARE RUN</string>
+    <string name="btn_play_classic">PLAY CLASSIC</string>
+    <string name="daily_victory_title">DAILY BREACHED</string>
+    <string name="daily_victory_subtitle">%1$s • Seed #%2$s</string>
+    <string name="daily_defeat_title">DAILY FAILED</string>
+    <string name="daily_defeat_subtitle">%1$s • Try today\'s seed again</string>
+    <string name="daily_archive_label">DAILY CHALLENGE</string>
+    <string name="daily_kpi_streak">STREAK</string>
+    <string name="daily_kpi_today">TODAY</string>
+    <string name="daily_kpi_days">DAYS</string>
+    <string name="share_chooser_title">Share Signal Hack Daily</string>
 </resources>
