@@ -32,10 +32,12 @@ import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Radar
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -634,5 +636,83 @@ private fun LegendChip(color: Color, label: String) {
             style = MaterialTheme.typography.labelSmall,
             color = TextSecondary,
         )
+    }
+}
+
+@Composable
+fun GridHeaderRow(
+    crtEnabled: Boolean,
+    onToggleCrt: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val accent by animateColorAsState(
+        targetValue = if (crtEnabled) NeonCyan else TextMuted,
+        animationSpec = tween(220),
+        label = "crt_pill_accent",
+    )
+    val bgColor by animateColorAsState(
+        targetValue = if (crtEnabled) NeonCyan.copy(alpha = 0.14f) else CyberSurface.copy(alpha = 0.72f),
+        animationSpec = tween(220),
+        label = "crt_pill_bg",
+    )
+    val pillShape = RoundedCornerShape(999.dp)
+
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(
+            text = stringResource(R.string.grid_network_label),
+            style = MaterialTheme.typography.labelSmall,
+            color = TextMuted,
+        )
+
+        Box(
+            modifier = Modifier
+                .minimumInteractiveComponentSize()
+                .clip(pillShape)
+                .background(bgColor)
+                .border(
+                    width = 1.dp,
+                    color = if (crtEnabled) NeonCyan.copy(alpha = 0.62f) else CyberGridBorderBright,
+                    shape = pillShape,
+                )
+                .testTag("crt_toggle_button")
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = ripple(color = NeonCyan),
+                    onClick = onToggleCrt,
+                )
+                .padding(horizontal = 10.dp, vertical = 5.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Tv,
+                    contentDescription = stringResource(R.string.cd_crt_toggle),
+                    tint = accent,
+                    modifier = Modifier.size(12.dp),
+                )
+                Box(
+                    modifier = Modifier
+                        .size(5.dp)
+                        .background(if (crtEnabled) NeonCyan else TextMuted.copy(alpha = 0.5f), CircleShape)
+                )
+                Text(
+                    text = if (crtEnabled) {
+                        stringResource(R.string.crt_on_label)
+                    } else {
+                        stringResource(R.string.crt_off_label)
+                    },
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                    color = accent,
+                    maxLines = 1,
+                )
+            }
+        }
     }
 }

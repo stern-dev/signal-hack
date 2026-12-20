@@ -25,6 +25,8 @@ class SignalHackViewModel(application: Application) : AndroidViewModel(applicati
 
     init {
         val savedBest = prefs.getInt(KEY_BEST_LEVEL, 1).coerceAtLeast(1)
+        val tutorialCompleted = prefs.getBoolean(KEY_TUTORIAL_COMPLETED, false)
+        val crtEnabled = prefs.getBoolean(KEY_CRT_ENABLED, true)
         val initialSeed = generateRandomSeed()
         loadLevel(
             level = 1,
@@ -32,12 +34,15 @@ class SignalHackViewModel(application: Application) : AndroidViewModel(applicati
             integrity = MAX_INTEGRITY,
             bestLevel = savedBest,
             isMuted = soundEngine.isMuted,
+            crtEnabled = crtEnabled,
+            showTutorial = !tutorialCompleted,
+            isTutorialReplay = false,
         )
     }
 
     fun onTileTapped(pos: GridPos) {
         val state = _uiState.value
-        if (state.phase != GamePhase.PLAYING || state.showGuide) return
+        if (state.phase != GamePhase.PLAYING || state.showTutorial) return
 
         if (state.activeAbility == ActiveAbility.EMP_FREEZE) {
             handleEmpTarget(pos)
@@ -70,7 +75,7 @@ class SignalHackViewModel(application: Application) : AndroidViewModel(applicati
 
     fun onDirectionInput(direction: Direction) {
         val state = _uiState.value
-        if (state.phase != GamePhase.PLAYING || state.showGuide) return
+        if (state.phase != GamePhase.PLAYING || state.showTutorial) return
         if (state.activeAbility == ActiveAbility.EMP_FREEZE) {
             soundEngine.playInvalid()
             pushStatus("Tap a Sentinel directly to fire EMP Freeze.", StatusTone.WARNING)
@@ -157,6 +162,7 @@ class SignalHackViewModel(application: Application) : AndroidViewModel(applicati
             integrity = MAX_INTEGRITY,
             bestLevel = state.bestLevel,
             isMuted = state.isMuted,
+            crtEnabled = state.crtEnabled,
         )
     }
 
@@ -171,6 +177,7 @@ class SignalHackViewModel(application: Application) : AndroidViewModel(applicati
             integrity = MAX_INTEGRITY,
             bestLevel = state.bestLevel,
             isMuted = state.isMuted,
+            crtEnabled = state.crtEnabled,
         )
     }
 
@@ -190,12 +197,40 @@ class SignalHackViewModel(application: Application) : AndroidViewModel(applicati
             integrity = nextIntegrity,
             bestLevel = newBest,
             isMuted = state.isMuted,
+            crtEnabled = state.crtEnabled,
         )
     }
 
-    fun setGuideVisible(visible: Boolean) {
+    fun openTutorialReplay() {
         soundEngine.playButton()
-        _uiState.update { it.copy(showGuide = visible) }
+        _uiState.update {
+            it.copy(
+                showTutorial = true,
+                isTutorialReplay = true,
+            )
+        }
+    }
+
+    fun completeTutorial() {
+        soundEngine.playButton()
+        prefs.edit().putBoolean(KEY_TUTORIAL_COMPLETED, true).apply()
+        _uiState.update {
+            it.copy(
+                showTutorial = false,
+                isTutorialReplay = false,
+            )
+        }
+    }
+
+    fun skipTutorial() {
+        completeTutorial()
+    }
+
+    fun toggleCrtOverlay() {
+        val nextEnabled = !_uiState.value.crtEnabled
+        soundEngine.playButton()
+        prefs.edit().putBoolean(KEY_CRT_ENABLED, nextEnabled).apply()
+        _uiState.update { it.copy(crtEnabled = nextEnabled) }
     }
 
     fun toggleMute() {
@@ -505,6 +540,9 @@ class SignalHackViewModel(application: Application) : AndroidViewModel(applicati
         integrity: Int,
         bestLevel: Int,
         isMuted: Boolean,
+        crtEnabled: Boolean,
+        showTutorial: Boolean = false,
+        isTutorialReplay: Boolean = false,
     ) {
         turnRng = Random(seed xor (level.toLong() * 0x517CC1B7L))
         val generated = LevelGenerator.generate(level = level, seed = seed)
@@ -533,7 +571,9 @@ class SignalHackViewModel(application: Application) : AndroidViewModel(applicati
             phaseTrail = emptyList(),
             statusMessage = "Infiltrate the gold Core at top-right.",
             statusTone = StatusTone.INFO,
-            showGuide = false,
+            showTutorial = showTutorial,
+            isTutorialReplay = isTutorialReplay,
+            crtEnabled = crtEnabled,
             isMuted = isMuted,
             restoredIntegrityOnWin = false,
             firewallsTotal = generated.config.firewallCount,
@@ -556,5 +596,7 @@ class SignalHackViewModel(application: Application) : AndroidViewModel(applicati
         private const val PREFS_NAME = "signal_hack_prefs"
         private const val KEY_MUTED = "audio_muted"
         private const val KEY_BEST_LEVEL = "best_level"
+        const val KEY_TUTORIAL_COMPLETED = "tutorial_completed"
+        const val KEY_CRT_ENABLED = "crt_scanlines_enabled"
     }
 }

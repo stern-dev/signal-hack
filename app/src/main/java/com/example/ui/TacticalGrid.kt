@@ -7,6 +7,7 @@ import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
@@ -168,8 +169,13 @@ fun TacticalGrid(
     val phaseMode = state.activeAbility == ActiveAbility.PHASE_SHIFT
 
     val boardShape = RoundedCornerShape(18.dp)
+    val crtAlpha by animateFloatAsState(
+        targetValue = if (state.crtEnabled) 1f else 0f,
+        animationSpec = tween(240),
+        label = "crt_alpha",
+    )
 
-    BoxWithConstraints(
+    Box(
         modifier = modifier
             .fillMaxWidth()
             .aspectRatio(1f)
@@ -199,18 +205,22 @@ fun TacticalGrid(
                 drawLine(NeonCyan.copy(alpha = 0.8f), Offset(0f, 0f), Offset(tick, 0f), stroke)
                 drawLine(CoreGold.copy(alpha = 0.85f), Offset(size.width - tick, 0f), Offset(size.width, 0f), stroke)
                 drawLine(CoreGold.copy(alpha = 0.85f), Offset(size.width, 0f), Offset(size.width, tick), stroke)
-            }
-            .padding(8.dp),
+            },
     ) {
-        val boardSize = maxWidth
-        val cellGap = 4.dp
-        val cellSize = (boardSize - cellGap * (GRID_SIZE - 1)) / GRID_SIZE
-
-        // 1. Base interactive 6x6 tile grid
-        Column(
-            modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(cellGap),
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(8.dp),
         ) {
+            val boardSize = maxWidth
+            val cellGap = 4.dp
+            val cellSize = (boardSize - cellGap * (GRID_SIZE - 1)) / GRID_SIZE
+
+            // 1. Base interactive 6x6 tile grid
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(cellGap),
+            ) {
             for (row in 0 until GRID_SIZE) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -362,14 +372,89 @@ fun TacticalGrid(
             pulse = pulse,
         )
 
-        // 5. Brief crimson damage flash overlay on Firewall or Laser hit
-        if (damageFlash.value > 0.01f) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(HazardCrimson.copy(alpha = damageFlash.value))
+            // 5. Brief crimson damage flash overlay on Firewall or Laser hit
+            if (damageFlash.value > 0.01f) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(HazardCrimson.copy(alpha = damageFlash.value))
+                )
+            }
+        }
+
+        // 6. Touch-passive atmospheric CRT scanline, vignette, and slow sweep overlay
+        if (crtAlpha > 0.01f) {
+            CrtScanlineOverlay(
+                alpha = crtAlpha,
+                modifier = Modifier.fillMaxSize(),
             )
         }
+    }
+}
+
+@Composable
+private fun CrtScanlineOverlay(
+    alpha: Float,
+    modifier: Modifier = Modifier,
+) {
+    val infinite = rememberInfiniteTransition(label = "crt_sweep")
+    val sweepProgress by infinite.animateFloat(
+        initialValue = -0.18f,
+        targetValue = 1.18f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 5600, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "crt_sweep_y",
+    )
+
+    Canvas(modifier = modifier) {
+        // 1. Subtle horizontal scanlines spaced crisply so clue numbers stay sharp
+        val stepPx = 3.5.dp.toPx()
+        val lineHeight = 1.25.dp.toPx()
+        val scanlineColor = Color(0xFF02050B).copy(alpha = 0.22f * alpha)
+        var y = 0f
+        while (y < size.height) {
+            drawRect(
+                color = scanlineColor,
+                topLeft = Offset(0f, y),
+                size = Size(size.width, lineHeight),
+            )
+            y += stepPx
+        }
+
+        // 2. Slow vertical phosphor sweep band
+        val bandHeight = size.height * 0.16f
+        val bandCenter = size.height * sweepProgress
+        drawRect(
+            brush = Brush.verticalGradient(
+                colors = listOf(
+                    Color.Transparent,
+                    NeonCyan.copy(alpha = 0.075f * alpha),
+                    Color.White.copy(alpha = 0.035f * alpha),
+                    NeonCyan.copy(alpha = 0.055f * alpha),
+                    Color.Transparent,
+                ),
+                startY = bandCenter - bandHeight / 2f,
+                endY = bandCenter + bandHeight / 2f,
+            ),
+            topLeft = Offset(0f, bandCenter - bandHeight / 2f),
+            size = Size(size.width, bandHeight),
+        )
+
+        // 3. Soft radial edge vignette framing the cyber-deck display
+        drawRect(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    Color.Transparent,
+                    Color.Transparent,
+                    Color(0xFF02060D).copy(alpha = 0.42f * alpha),
+                ),
+                center = Offset(size.width / 2f, size.height / 2f),
+                radius = size.maxDimension * 0.74f,
+            ),
+            size = size,
+        )
     }
 }
 

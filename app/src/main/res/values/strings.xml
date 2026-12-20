@@ -66,4 +66,42 @@
     <string name="legend_firewall">Firewall</string>
     <string name="legend_sentinel">Sentinel</string>
     <string name="legend_laser">Laser</string>
+
+    <string name="tutorial_briefing_label">BRIEFING</string>
+    <string name="tutorial_skip">SKIP</string>
+    <string name="tutorial_back">BACK</string>
+    <string name="tutorial_next">NEXT</string>
+    <string name="tutorial_start_hacking">START HACKING</string>
+    <string name="tutorial_resume_sector">RESUME SECTOR</string>
+    <string name="tutorial_cd_step_indicator">Go to tutorial step %1$d of %2$d</string>
+
+    <string name="tutorial_slide1_badge">01 // OBJECTIVE</string>
+    <string name="tutorial_slide1_title">Reach the Core</string>
+    <string name="tutorial_slide1_body">Guide your cyan node from the bottom-left tile to the gold Core at top-right. Advance one turn per move while planning around network hazards.</string>
+    <string name="tutorial_slide1_tip">Tap highlighted tiles or use WASD / Arrow keys</string>
+
+    <string name="tutorial_slide2_badge">02 // DEDUCTION</string>
+    <string name="tutorial_slide2_title">Deduce Hidden Firewalls</string>
+    <string name="tutorial_slide2_body">Stepping onto a safe tile reveals numbers showing how many hidden Firewalls are orthogonally adjacent. Stepping onto one costs 1 Integrity and exposes it.</string>
+    <string name="tutorial_slide2_tip">You start each run with 3 Integrity bars</string>
+
+    <string name="tutorial_slide3_badge">03 // FORESIGHT</string>
+    <string name="tutorial_slide3_title">Read Sentinel Telegraphs</string>
+    <string name="tutorial_slide3_body">Before you move, every Sentinel previews its next move (amber arrow) or 2-tile laser scan (red beam). Getting caught deals 1 damage and knocks you back.</string>
+    <string name="tutorial_slide3_tip">Avoid red laser lanes when ending your turn</string>
+
+    <string name="tutorial_slide4_badge">04 // OVERCLOCK</string>
+    <string name="tutorial_slide4_title">Deploy Overclock Abilities</string>
+    <string name="tutorial_slide4_body">You get 1 charge of each per sector. EMP Freeze stuns any Sentinel for 1 turn without spending a move. Phase Shift leaps 2 tiles right over walls or hazards.</string>
+    <string name="tutorial_slide4_tip">Charges refresh every time you clear a sector</string>
+
+    <string name="tutorial_slide5_badge">05 // PROGRESSION</string>
+    <string name="tutorial_slide5_title">Scale Through Sectors</string>
+    <string name="tutorial_slide5_body">Each breached Core unlocks a denser sector with more walls, extra Sentinels, and hidden Firewalls. Use Retry to replay the same seed or New Seed for a fresh grid.</string>
+    <string name="tutorial_slide5_tip">Tap the ? icon anytime to replay this briefing</string>
+
+    <string name="grid_network_label">NETWORK // 6×6</string>
+    <string name="crt_on_label">CRT ON</string>
+    <string name="crt_off_label">CRT OFF</string>
+    <string name="cd_crt_toggle">Toggle CRT scanline overlay</string>
 </resources>

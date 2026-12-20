@@ -98,6 +98,7 @@ fun SignalHackScreen(
             .focusRequester(focusRequester)
             .focusable()
             .onPreviewKeyEvent { event ->
+                if (state.showTutorial) return@onPreviewKeyEvent false
                 if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 when (event.key) {
                     Key.W, Key.DirectionUp -> {
@@ -173,11 +174,15 @@ fun SignalHackScreen(
         }
 
         AnimatedVisibility(
-            visible = state.showGuide,
-            enter = fadeIn() + scaleIn(initialScale = 0.94f),
-            exit = fadeOut() + scaleOut(targetScale = 0.96f),
+            visible = state.showTutorial,
+            enter = fadeIn() + scaleIn(initialScale = 0.96f),
+            exit = fadeOut() + scaleOut(targetScale = 0.98f),
         ) {
-            HowToPlayModal(onDismiss = { viewModel.setGuideVisible(false) })
+            TutorialScreen(
+                isReplay = state.isTutorialReplay,
+                onSkip = viewModel::skipTutorial,
+                onComplete = viewModel::completeTutorial,
+            )
         }
 
         AnimatedVisibility(
@@ -223,7 +228,7 @@ private fun CompactHandheldLayout(
             seedCode = state.seedCode,
             isMuted = state.isMuted,
             onToggleMute = viewModel::toggleMute,
-            onOpenGuide = { viewModel.setGuideVisible(true) },
+            onOpenGuide = viewModel::openTutorialReplay,
         )
 
         TelemetryStrip(
@@ -238,19 +243,27 @@ private fun CompactHandheldLayout(
             tone = state.statusTone,
         )
 
-        Box(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .widthIn(max = 460.dp)
                 .weight(1f, fill = false),
-            contentAlignment = Alignment.Center,
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
+            GridHeaderRow(
+                crtEnabled = state.crtEnabled,
+                onToggleCrt = {
+                    onTapFeedback()
+                    viewModel.toggleCrtOverlay()
+                },
+            )
             TacticalGrid(
                 state = state,
                 onTileTap = { pos ->
                     onTapFeedback()
                     viewModel.onTileTapped(pos)
                 },
-                modifier = Modifier.widthIn(max = 460.dp),
             )
         }
 
@@ -294,21 +307,32 @@ private fun WideCommandDeckLayout(
         horizontalArrangement = Arrangement.spacedBy(20.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Left: Large centered 6x6 tactical grid
+        // Left: Large centered 6x6 tactical grid with compact CRT pill header
         Box(
             modifier = Modifier
                 .weight(1.15f)
                 .fillMaxHeight(),
             contentAlignment = Alignment.Center,
         ) {
-            TacticalGrid(
-                state = state,
-                onTileTap = { pos ->
-                    onTapFeedback()
-                    viewModel.onTileTapped(pos)
-                },
+            Column(
                 modifier = Modifier.widthIn(max = 520.dp),
-            )
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                GridHeaderRow(
+                    crtEnabled = state.crtEnabled,
+                    onToggleCrt = {
+                        onTapFeedback()
+                        viewModel.toggleCrtOverlay()
+                    },
+                )
+                TacticalGrid(
+                    state = state,
+                    onTileTap = { pos ->
+                        onTapFeedback()
+                        viewModel.onTileTapped(pos)
+                    },
+                )
+            }
         }
 
         // Right: Command deck HUD, abilities, seed controls & signal log
@@ -323,7 +347,7 @@ private fun WideCommandDeckLayout(
                 seedCode = state.seedCode,
                 isMuted = state.isMuted,
                 onToggleMute = viewModel::toggleMute,
-                onOpenGuide = { viewModel.setGuideVisible(true) },
+                onOpenGuide = viewModel::openTutorialReplay,
             )
             TelemetryStrip(
                 level = state.level,
