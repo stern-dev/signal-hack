@@ -16,15 +16,17 @@ import kotlin.random.Random
 class SignalHackViewModel(application: Application) : AndroidViewModel(application) {
 
     private val prefs = application.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private val highScoreRepository = HighScoreRepository(prefs)
     private val soundEngine = SoundEngine(initialMuted = prefs.getBoolean(KEY_MUTED, false))
 
     private val _uiState = MutableStateFlow(SignalHackUiState())
     val uiState: StateFlow<SignalHackUiState> = _uiState.asStateFlow()
 
     private var turnRng: Random = Random(1001L)
+    private var nextBurstId: Long = 1L
 
     init {
-        val savedBest = prefs.getInt(KEY_BEST_LEVEL, 1).coerceAtLeast(1)
+        val summary = highScoreRepository.getSummary()
         val tutorialCompleted = prefs.getBoolean(KEY_TUTORIAL_COMPLETED, false)
         val crtEnabled = prefs.getBoolean(KEY_CRT_ENABLED, true)
         val initialSeed = generateRandomSeed()
@@ -32,7 +34,7 @@ class SignalHackViewModel(application: Application) : AndroidViewModel(applicati
             level = 1,
             seed = initialSeed,
             integrity = MAX_INTEGRITY,
-            bestLevel = savedBest,
+            highScores = summary,
             isMuted = soundEngine.isMuted,
             crtEnabled = crtEnabled,
             showTutorial = !tutorialCompleted,
@@ -42,7 +44,7 @@ class SignalHackViewModel(application: Application) : AndroidViewModel(applicati
 
     fun onTileTapped(pos: GridPos) {
         val state = _uiState.value
-        if (state.phase != GamePhase.PLAYING || state.showTutorial) return
+        if (state.phase != GamePhase.PLAYING || state.showTutorial || state.showHighScores) return
 
         if (state.activeAbility == ActiveAbility.EMP_FREEZE) {
             handleEmpTarget(pos)
@@ -75,7 +77,7 @@ class SignalHackViewModel(application: Application) : AndroidViewModel(applicati
 
     fun onDirectionInput(direction: Direction) {
         val state = _uiState.value
-        if (state.phase != GamePhase.PLAYING || state.showTutorial) return
+        if (state.phase != GamePhase.PLAYING || state.showTutorial || state.showHighScores) return
         if (state.activeAbility == ActiveAbility.EMP_FREEZE) {
             soundEngine.playInvalid()
             pushStatus("Tap a Sentinel directly to fire EMP Freeze.", StatusTone.WARNING)
@@ -160,7 +162,7 @@ class SignalHackViewModel(application: Application) : AndroidViewModel(applicati
             level = state.level,
             seed = state.seed,
             integrity = MAX_INTEGRITY,
-            bestLevel = state.bestLevel,
+            highScores = state.highScores,
             isMuted = state.isMuted,
             crtEnabled = state.crtEnabled,
         )
@@ -175,7 +177,7 @@ class SignalHackViewModel(application: Application) : AndroidViewModel(applicati
             level = targetLevel,
             seed = nextSeed,
             integrity = MAX_INTEGRITY,
-            bestLevel = state.bestLevel,
+            highScores = state.highScores,
             isMuted = state.isMuted,
             crtEnabled = state.crtEnabled,
         )
@@ -187,15 +189,12 @@ class SignalHackViewModel(application: Application) : AndroidViewModel(applicati
         val nextLevel = state.level + 1
         val nextIntegrity = (state.integrity + if (state.restoredIntegrityOnWin) 1 else 0)
             .coerceAtMost(MAX_INTEGRITY)
-        val newBest = maxOf(state.bestLevel, nextLevel)
-        if (newBest > state.bestLevel) {
-            prefs.edit().putInt(KEY_BEST_LEVEL, newBest).apply()
-        }
+        val refreshedScores = highScoreRepository.getSummary()
         loadLevel(
             level = nextLevel,
             seed = generateRandomSeed(),
             integrity = nextIntegrity,
-            bestLevel = newBest,
+            highScores = refreshedScores,
             isMuted = state.isMuted,
             crtEnabled = state.crtEnabled,
         )
@@ -207,6 +206,7 @@ class SignalHackViewModel(application: Application) : AndroidViewModel(applicati
             it.copy(
                 showTutorial = true,
                 isTutorialReplay = true,
+                showHighScores = false,
             )
         }
     }
@@ -224,6 +224,33 @@ class SignalHackViewModel(application: Application) : AndroidViewModel(applicati
 
     fun skipTutorial() {
         completeTutorial()
+    }
+
+    fun openHighScores() {
+        soundEngine.playButton()
+        _uiState.update {
+            it.copy(
+                highScores = highScoreRepository.getSummary(),
+                showHighScores = true,
+            )
+        }
+    }
+
+    fun closeHighScores() {
+        soundEngine.playButton()
+        _uiState.update { it.copy(showHighScores = false) }
+    }
+
+    fun clearHighScores() {
+        soundEngine.playButton()
+        val cleared = highScoreRepository.clearAllScores()
+        _uiState.update {
+            it.copy(
+                highScores = cleared,
+                bestLevel = cleared.bestLevel,
+                isNewRecordOnWin = false,
+            )
+        }
     }
 
     fun toggleCrtOverlay() {
@@ -275,6 +302,7 @@ class SignalHackViewModel(application: Application) : AndroidViewModel(applicati
                 sentinels = updatedSentinels,
                 empCharges = (it.empCharges - 1).coerceAtLeast(0),
                 activeAbility = ActiveAbility.NONE,
+                pendingBursts = appendBurst(it.pendingBursts, target.pos, ParticleBurstKind.EMP),
                 statusMessage = "Sentinel #${target.id} frozen for 1 turn.",
                 statusTone = StatusTone.ACCENT,
                 recentLog = appendLog(it.recentLog, "T${it.turn}: EMP froze Sentinel #${target.id}"),
@@ -336,6 +364,7 @@ class SignalHackViewModel(application: Application) : AndroidViewModel(applicati
                     activeAbility = ActiveAbility.NONE,
                     phaseCharges = nextPhaseCharges,
                     phaseTrail = phaseTrail,
+                    pendingBursts = appendBurst(it.pendingBursts, target, ParticleBurstKind.FIREWALL),
                     phase = if (defeated) GamePhase.DEFEAT else GamePhase.EXECUTING,
                     damageFlashTick = it.damageFlashTick + 1,
                     shakeTick = it.shakeTick + 1,
@@ -380,6 +409,12 @@ class SignalHackViewModel(application: Application) : AndroidViewModel(applicati
         }
 
         _uiState.update {
+            val updatedBursts = if (usedPhaseShift) {
+                val withOrigin = appendBurst(it.pendingBursts, previousPos, ParticleBurstKind.PHASE)
+                appendBurst(withOrigin, target, ParticleBurstKind.PHASE)
+            } else {
+                appendBurst(it.pendingBursts, target, ParticleBurstKind.MOVE)
+            }
             it.copy(
                 turn = nextTurn,
                 playerPos = target,
@@ -389,6 +424,7 @@ class SignalHackViewModel(application: Application) : AndroidViewModel(applicati
                 activeAbility = ActiveAbility.NONE,
                 phaseCharges = nextPhaseCharges,
                 phaseTrail = phaseTrail,
+                pendingBursts = updatedBursts,
                 phase = GamePhase.EXECUTING,
                 statusMessage = if (usedPhaseShift) "Phase Shift executed!" else "Scanning sector...",
                 statusTone = if (usedPhaseShift) StatusTone.ACCENT else StatusTone.INFO,
@@ -503,27 +539,48 @@ class SignalHackViewModel(application: Application) : AndroidViewModel(applicati
                 else -> Triple(state.statusMessage, state.statusTone, null)
             }
 
+            val restoreOnWin = won && newIntegrity < MAX_INTEGRITY
+            val recordResult = if (won) {
+                highScoreRepository.recordSectorClear(
+                    level = state.level,
+                    turns = state.turn,
+                    integrity = newIntegrity,
+                    seedCode = state.seedCode,
+                )
+            } else {
+                null
+            }
+
             if (won) {
-                soundEngine.playVictory()
+                soundEngine.playVictory(isNewRecord = recordResult?.isNewRecord ?: false)
             } else if (defeated) {
                 soundEngine.playGameOver()
             }
 
-            val restoreOnWin = won && newIntegrity < MAX_INTEGRITY
-
             _uiState.update {
+                var bursts = it.pendingBursts
+                if (tookSentinelHit) {
+                    bursts = appendBurst(bursts, playerPosNow, ParticleBurstKind.FIREWALL)
+                }
+                if (won) {
+                    bursts = appendBurst(bursts, CORE_POS, ParticleBurstKind.CORE_VICTORY)
+                }
                 it.copy(
                     integrity = newIntegrity,
                     playerPos = finalPlayerPos,
                     sentinels = nextTelegraphedSentinels,
                     activeLasers = emptyList(),
                     phaseTrail = emptyList(),
+                    pendingBursts = bursts,
                     phase = when {
                         defeated -> GamePhase.DEFEAT
                         won -> GamePhase.VICTORY
                         else -> GamePhase.PLAYING
                     },
                     restoredIntegrityOnWin = restoreOnWin,
+                    isNewRecordOnWin = recordResult?.isNewRecord ?: false,
+                    highScores = recordResult?.summary ?: it.highScores,
+                    bestLevel = recordResult?.summary?.bestLevel ?: it.bestLevel,
                     damageFlashTick = if (tookSentinelHit) it.damageFlashTick + 1 else it.damageFlashTick,
                     shakeTick = if (tookSentinelHit) it.shakeTick + 1 else it.shakeTick,
                     statusMessage = if (tookSentinelHit || won || defeated) statusMsg else "Your turn — watch Sentinel telegraphs.",
@@ -538,7 +595,7 @@ class SignalHackViewModel(application: Application) : AndroidViewModel(applicati
         level: Int,
         seed: Long,
         integrity: Int,
-        bestLevel: Int,
+        highScores: HighScoresSummary,
         isMuted: Boolean,
         crtEnabled: Boolean,
         showTutorial: Boolean = false,
@@ -551,7 +608,7 @@ class SignalHackViewModel(application: Application) : AndroidViewModel(applicati
             level = level,
             seed = seed,
             seedCode = seedCode,
-            bestLevel = bestLevel,
+            bestLevel = highScores.bestLevel,
             integrity = integrity,
             maxIntegrity = MAX_INTEGRITY,
             turn = 0,
@@ -569,6 +626,7 @@ class SignalHackViewModel(application: Application) : AndroidViewModel(applicati
             sentinels = generated.sentinels,
             activeLasers = emptyList(),
             phaseTrail = emptyList(),
+            pendingBursts = emptyList(),
             statusMessage = "Infiltrate the gold Core at top-right.",
             statusTone = StatusTone.INFO,
             showTutorial = showTutorial,
@@ -576,6 +634,9 @@ class SignalHackViewModel(application: Application) : AndroidViewModel(applicati
             crtEnabled = crtEnabled,
             isMuted = isMuted,
             restoredIntegrityOnWin = false,
+            isNewRecordOnWin = false,
+            highScores = highScores,
+            showHighScores = false,
             firewallsTotal = generated.config.firewallCount,
             sentinelCount = generated.config.sentinelCount,
             wallCount = generated.config.wallCount,
@@ -587,6 +648,15 @@ class SignalHackViewModel(application: Application) : AndroidViewModel(applicati
         _uiState.update { it.copy(statusMessage = message, statusTone = tone) }
     }
 
+    private fun appendBurst(
+        existing: List<ParticleBurstEvent>,
+        pos: GridPos,
+        kind: ParticleBurstKind,
+    ): List<ParticleBurstEvent> {
+        val event = ParticleBurstEvent(id = nextBurstId++, pos = pos, kind = kind)
+        return (existing + event).takeLast(12)
+    }
+
     private fun appendLog(log: List<String>, entry: String): List<String> =
         (listOf(entry) + log).take(4)
 
@@ -595,7 +665,6 @@ class SignalHackViewModel(application: Application) : AndroidViewModel(applicati
     companion object {
         private const val PREFS_NAME = "signal_hack_prefs"
         private const val KEY_MUTED = "audio_muted"
-        private const val KEY_BEST_LEVEL = "best_level"
         const val KEY_TUTORIAL_COMPLETED = "tutorial_completed"
         const val KEY_CRT_ENABLED = "crt_scanlines_enabled"
     }

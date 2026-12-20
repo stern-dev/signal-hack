@@ -104,4 +104,23 @@
     <string name="crt_on_label">CRT ON</string>
     <string name="crt_off_label">CRT OFF</string>
     <string name="cd_crt_toggle">Toggle CRT scanline overlay</string>
+
+    <string name="btn_scores">SCORES</string>
+    <string name="scores_title">HIGH SCORES</string>
+    <string name="scores_subtitle">LOCAL ARCHIVE</string>
+    <string name="scores_kpi_best_sector">BEST SECTOR</string>
+    <string name="scores_kpi_fewest_turns">FEWEST TURNS</string>
+    <string name="scores_kpi_cleared">CLEARED</string>
+    <string name="scores_section_ledger">SECTOR RECORDS</string>
+    <string name="scores_col_sector">SEC</string>
+    <string name="scores_col_turns">TURNS</string>
+    <string name="scores_col_integrity">INT</string>
+    <string name="scores_col_seed">SEED</string>
+    <string name="scores_empty_title">NO BREACHES LOGGED</string>
+    <string name="scores_empty_body">Reach the gold Core in Sector 01 to record your first turn benchmark.</string>
+    <string name="scores_clear_button">CLEAR SCORES</string>
+    <string name="scores_clear_confirm_prompt">Reset all local sector records?</string>
+    <string name="scores_clear_confirm_yes">CONFIRM</string>
+    <string name="scores_new_record">NEW RECORD</string>
+    <string name="cd_close_scores">Close high scores modal</string>
 </resources>

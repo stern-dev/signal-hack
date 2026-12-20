@@ -74,6 +74,21 @@ data class LaserBeamFlash(
     val hitPlayer: Boolean,
 )
 
+enum class ParticleBurstKind {
+    MOVE,
+    PHASE,
+    FIREWALL,
+    EMP,
+    CORE_VICTORY,
+}
+
+@Immutable
+data class ParticleBurstEvent(
+    val id: Long,
+    val pos: GridPos,
+    val kind: ParticleBurstKind,
+)
+
 @Immutable
 data class LevelConfig(
     val level: Int,
@@ -128,6 +143,7 @@ data class SignalHackUiState(
     val sentinels: List<Sentinel> = emptyList(),
     val activeLasers: List<LaserBeamFlash> = emptyList(),
     val phaseTrail: List<GridPos> = emptyList(),
+    val pendingBursts: List<ParticleBurstEvent> = emptyList(),
     val statusMessage: String = "Infiltrate the gold Core at top-right.",
     val statusTone: StatusTone = StatusTone.INFO,
     val showTutorial: Boolean = false,
@@ -137,6 +153,9 @@ data class SignalHackUiState(
     val damageFlashTick: Int = 0,
     val shakeTick: Int = 0,
     val restoredIntegrityOnWin: Boolean = false,
+    val isNewRecordOnWin: Boolean = false,
+    val highScores: HighScoresSummary = HighScoresSummary(),
+    val showHighScores: Boolean = false,
     val firewallsTotal: Int = 4,
     val sentinelCount: Int = 2,
     val wallCount: Int = 4,

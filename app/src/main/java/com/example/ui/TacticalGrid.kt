@@ -380,9 +380,16 @@ fun TacticalGrid(
                         .background(HazardCrimson.copy(alpha = damageFlash.value))
                 )
             }
+
+            // 6. Glowing particle bursts & shockwave rings (touch-passive, idles at zero cost)
+            ParticleBurstOverlay(
+                events = state.pendingBursts,
+                cellSize = cellSize,
+                cellGap = cellGap,
+            )
         }
 
-        // 6. Touch-passive atmospheric CRT scanline, vignette, and slow sweep overlay
+        // 7. Touch-passive atmospheric CRT scanline, vignette, and slow sweep overlay
         if (crtAlpha > 0.01f) {
             CrtScanlineOverlay(
                 alpha = crtAlpha,

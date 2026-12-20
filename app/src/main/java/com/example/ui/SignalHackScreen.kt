@@ -100,6 +100,14 @@ fun SignalHackScreen(
             .onPreviewKeyEvent { event ->
                 if (state.showTutorial) return@onPreviewKeyEvent false
                 if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                if (state.showHighScores) {
+                    return@onPreviewKeyEvent if (event.key == Key.Escape) {
+                        viewModel.closeHighScores()
+                        true
+                    } else {
+                        true
+                    }
+                }
                 when (event.key) {
                     Key.W, Key.DirectionUp -> {
                         viewModel.onDirectionInput(Direction.UP)
@@ -132,8 +140,11 @@ fun SignalHackScreen(
             contentScale = ContentScale.Crop,
             modifier = Modifier
                 .fillMaxSize()
-                .alpha(0.32f),
+                .alpha(0.28f),
         )
+
+        // Subtle always-on Canvas Matrix code rain drifting behind the full app
+        MatrixRainBackground()
 
         // Atmospheric radial vignette tint
         Box(
@@ -182,6 +193,18 @@ fun SignalHackScreen(
                 isReplay = state.isTutorialReplay,
                 onSkip = viewModel::skipTutorial,
                 onComplete = viewModel::completeTutorial,
+            )
+        }
+
+        AnimatedVisibility(
+            visible = state.showHighScores,
+            enter = fadeIn() + scaleIn(initialScale = 0.94f),
+            exit = fadeOut() + scaleOut(targetScale = 0.96f),
+        ) {
+            HighScoresModal(
+                summary = state.highScores,
+                onDismiss = viewModel::closeHighScores,
+                onClearScores = viewModel::clearHighScores,
             )
         }
 
@@ -252,6 +275,8 @@ private fun CompactHandheldLayout(
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             GridHeaderRow(
+                firewallsTotal = state.firewallsTotal,
+                sentinelCount = state.sentinelCount,
                 crtEnabled = state.crtEnabled,
                 onToggleCrt = {
                     onTapFeedback()
@@ -281,10 +306,9 @@ private fun CompactHandheldLayout(
         )
 
         UtilityActionRow(
-            firewallsTotal = state.firewallsTotal,
-            sentinelCount = state.sentinelCount,
             onRestart = viewModel::restartCurrentSeed,
             onNewSeed = viewModel::startNewSeed,
+            onScores = viewModel::openHighScores,
             modifier = Modifier.widthIn(max = 460.dp),
         )
 
@@ -319,6 +343,8 @@ private fun WideCommandDeckLayout(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 GridHeaderRow(
+                    firewallsTotal = state.firewallsTotal,
+                    sentinelCount = state.sentinelCount,
                     crtEnabled = state.crtEnabled,
                     onToggleCrt = {
                         onTapFeedback()
@@ -371,10 +397,9 @@ private fun WideCommandDeckLayout(
                 },
             )
             UtilityActionRow(
-                firewallsTotal = state.firewallsTotal,
-                sentinelCount = state.sentinelCount,
                 onRestart = viewModel::restartCurrentSeed,
                 onNewSeed = viewModel::startNewSeed,
+                onScores = viewModel::openHighScores,
             )
             CompactLegendRow()
             SignalLogCard(lines = state.recentLog)

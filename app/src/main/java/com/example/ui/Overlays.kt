@@ -116,19 +116,42 @@ fun VictoryOverlay(
                 OutcomeMetric("BEST", maxOf(state.bestLevel, state.level).toString().padStart(2, '0'), CoreGold, Modifier.weight(1f))
             }
 
-            if (state.restoredIntegrityOnWin) {
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(CoreEmerald.copy(alpha = 0.16f))
-                        .border(1.dp, CoreEmerald.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
-                        .padding(horizontal = 12.dp, vertical = 5.dp),
+            if (state.isNewRecordOnWin || state.restoredIntegrityOnWin) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        text = stringResource(R.string.victory_integrity_restored),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = CoreEmerald,
-                    )
+                    if (state.isNewRecordOnWin) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(CoreGold.copy(alpha = 0.18f))
+                                .border(1.dp, CoreGold.copy(alpha = 0.7f), RoundedCornerShape(8.dp))
+                                .testTag("new_record_badge")
+                                .padding(horizontal = 10.dp, vertical = 5.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.scores_new_record),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = CoreGold,
+                            )
+                        }
+                    }
+                    if (state.restoredIntegrityOnWin) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(CoreEmerald.copy(alpha = 0.16f))
+                                .border(1.dp, CoreEmerald.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
+                                .padding(horizontal = 10.dp, vertical = 5.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.victory_integrity_restored),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = CoreEmerald,
+                            )
+                        }
+                    }
                 }
             }
 

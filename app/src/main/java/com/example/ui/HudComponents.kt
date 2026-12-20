@@ -27,6 +27,7 @@ import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.AcUnit
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Casino
+import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Radar
@@ -496,10 +497,9 @@ private fun AbilityButton(
 
 @Composable
 fun UtilityActionRow(
-    firewallsTotal: Int,
-    sentinelCount: Int,
     onRestart: () -> Unit,
     onNewSeed: () -> Unit,
+    onScores: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -521,46 +521,16 @@ fun UtilityActionRow(
             accent = NeonCyan,
             testTag = "new_seed_button",
             onClick = onNewSeed,
+            modifier = Modifier.weight(1.1f),
+        )
+        CompactCyberButton(
+            label = stringResource(R.string.btn_scores),
+            icon = Icons.Rounded.EmojiEvents,
+            accent = CoreGold,
+            testTag = "scores_button",
+            onClick = onScores,
             modifier = Modifier.weight(1f),
         )
-        // Compact threat readout badge
-        Row(
-            modifier = Modifier
-                .clip(RoundedCornerShape(10.dp))
-                .background(CyberSurface.copy(alpha = 0.85f))
-                .border(1.dp, CyberGridBorder, RoundedCornerShape(10.dp))
-                .heightIn(min = 48.dp)
-                .padding(horizontal = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                Icon(
-                    imageVector = Icons.Rounded.LocalFireDepartment,
-                    contentDescription = null,
-                    tint = HazardAmber,
-                    modifier = Modifier.size(14.dp),
-                )
-                Text(
-                    text = "$firewallsTotal",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = HazardAmber,
-                )
-            }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                Icon(
-                    imageVector = Icons.Rounded.Radar,
-                    contentDescription = null,
-                    tint = HazardCrimson,
-                    modifier = Modifier.size(14.dp),
-                )
-                Text(
-                    text = "$sentinelCount",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = HazardCrimson,
-                )
-            }
-        }
     }
 }
 
@@ -641,6 +611,8 @@ private fun LegendChip(color: Color, label: String) {
 
 @Composable
 fun GridHeaderRow(
+    firewallsTotal: Int,
+    sentinelCount: Int,
     crtEnabled: Boolean,
     onToggleCrt: () -> Unit,
     modifier: Modifier = Modifier,
@@ -662,11 +634,53 @@ fun GridHeaderRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Text(
-            text = stringResource(R.string.grid_network_label),
-            style = MaterialTheme.typography.labelSmall,
-            color = TextMuted,
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.grid_network_label),
+                style = MaterialTheme.typography.labelSmall,
+                color = TextMuted,
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.LocalFireDepartment,
+                        contentDescription = null,
+                        tint = HazardAmber,
+                        modifier = Modifier.size(12.dp),
+                    )
+                    Text(
+                        text = "$firewallsTotal",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = HazardAmber,
+                    )
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Radar,
+                        contentDescription = null,
+                        tint = HazardCrimson,
+                        modifier = Modifier.size(12.dp),
+                    )
+                    Text(
+                        text = "$sentinelCount",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = HazardCrimson,
+                    )
+                }
+            }
+        }
 
         Box(
             modifier = Modifier
