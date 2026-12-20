@@ -1,0 +1,69 @@
+<resources>
+    <string name="app_name">Signal Hack</string>
+    <string name="hud_level_label">SECTOR</string>
+    <string name="hud_integrity_label">INTEGRITY</string>
+    <string name="hud_turns_label">TURNS</string>
+    <string name="hud_best_label">BEST</string>
+    <string name="hud_seed_prefix">SEED #</string>
+
+    <string name="action_emp_title">EMP FREEZE</string>
+    <string name="action_emp_subtitle">Stun 1 Sentinel</string>
+    <string name="action_emp_active">TAP A SENTINEL</string>
+    <string name="action_phase_title">PHASE SHIFT</string>
+    <string name="action_phase_subtitle">Leap 2 tiles</string>
+    <string name="action_phase_active">SELECT TARGET</string>
+    <string name="action_charges_format">%1$d LEFT</string>
+    <string name="action_spent">DEPLETED</string>
+
+    <string name="btn_restart">RETRY</string>
+    <string name="btn_new_seed">NEW SEED</string>
+    <string name="btn_how_to_play">GUIDE</string>
+    <string name="btn_next_sector">NEXT SECTOR</string>
+    <string name="btn_got_it">ENGAGE</string>
+    <string name="btn_cancel">CANCEL</string>
+
+    <string name="cd_audio_toggle">Toggle audio effects</string>
+    <string name="cd_how_to_play">Open how to play guide</string>
+    <string name="cd_restart">Restart current sector</string>
+    <string name="cd_new_seed">Generate new network seed</string>
+    <string name="cd_grid_cell">Grid tile row %1$d column %2$d</string>
+    <string name="cd_player_node">Player node</string>
+    <string name="cd_core_node">Target core node</string>
+    <string name="cd_sentinel_node">Sentinel AI node</string>
+    <string name="cd_firewall_node">Revealed firewall hazard</string>
+    <string name="cd_wall_node">Security wall</string>
+
+    <string name="status_ready">Infiltrate the gold Core at top-right.</string>
+    <string name="status_emp_targeting">Select any Sentinel to stun it for 1 turn.</string>
+    <string name="status_emp_hit">Sentinel jammed — telegraph canceled for 1 turn.</string>
+    <string name="status_phase_armed">Phase Shift armed — jump 2 orthogonal tiles.</string>
+    <string name="status_phase_used">Phase Shift executed — bypassed obstacles.</string>
+    <string name="status_firewall_hit">Firewall breached! -1 Integrity.</string>
+    <string name="status_laser_hit">Sentinel laser hit! -1 Integrity &amp; knocked back.</string>
+    <string name="status_sentinel_collision">Intercepted by Sentinel! -1 Integrity &amp; knocked back.</string>
+    <string name="status_blocked_wall">Blocked by hardened firewall wall.</string>
+    <string name="status_blocked_firewall">Known Firewall — bypass with Phase Shift.</string>
+
+    <string name="victory_title">CORE BREACHED</string>
+    <string name="victory_subtitle">Sector %1$02d compromised cleanly.</string>
+    <string name="victory_integrity_restored">+1 Integrity Restored</string>
+    <string name="defeat_title">SIGNAL LOST</string>
+    <string name="defeat_subtitle">Integrity collapsed inside Sector %1$02d.</string>
+
+    <string name="guide_title">HOW TO PLAY</string>
+    <string name="guide_subtitle">Tactical Network Infiltration</string>
+    <string name="guide_objective_title">OBJECTIVE</string>
+    <string name="guide_objective_body">Move your cyan node from the bottom-left to the gold Core at top-right. Tap an adjacent highlighted tile or use WASD / Arrow keys.</string>
+    <string name="guide_firewall_title">HIDDEN FIREWALLS</string>
+    <string name="guide_firewall_body">Stepping on a safe tile reveals numbers showing how many hidden Firewalls are orthogonally adjacent to that tile and its neighbors. Stepping on a hidden Firewall costs 1 Integrity and exposes it.</string>
+    <string name="guide_sentinel_title">TELEGRAPHED SENTINELS</string>
+    <string name="guide_sentinel_body">At the start of every turn, Sentinels preview their next move (red arrow) or 2-tile laser scan (glowing red beam). Moving into a laser or Sentinel deals 1 damage and knocks you back.</string>
+    <string name="guide_abilities_title">OVERCLOCK ABILITIES</string>
+    <string name="guide_abilities_body">EMP Freeze stuns any Sentinel for 1 turn, canceling its telegraph without spending your move. Phase Shift leaps 2 orthogonal tiles, jumping right over walls, Firewalls, or Sentinels.</string>
+
+    <string name="legend_player">You</string>
+    <string name="legend_core">Core</string>
+    <string name="legend_firewall">Firewall</string>
+    <string name="legend_sentinel">Sentinel</string>
+    <string name="legend_laser">Laser</string>
+</resources>

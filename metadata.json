@@ -1,0 +1,6 @@
+{
+  "name": "Signal Hack",
+  "description": "A sleek dark-mode cyberpunk tactical grid puzzle game with Minesweeper-style hidden firewalls, telegraphed Sentinel lasers, and overclock abilities.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

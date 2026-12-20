@@ -1,0 +1,389 @@
+package com.example.ui
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.R
+import com.example.game.Direction
+import com.example.game.GamePhase
+import com.example.game.SignalHackUiState
+import com.example.game.SignalHackViewModel
+import com.example.ui.theme.CyberGridBorder
+import com.example.ui.theme.CyberSurface
+import com.example.ui.theme.CyberVoid
+import com.example.ui.theme.NeonCyan
+import com.example.ui.theme.TextMuted
+import com.example.ui.theme.TextSecondary
+
+@Composable
+fun SignalHackScreen(
+    viewModel: SignalHackViewModel,
+    modifier: Modifier = Modifier,
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val haptic = LocalHapticFeedback.current
+    val focusRequester = remember { FocusRequester() }
+
+    LaunchedEffect(Unit) {
+        runCatching { focusRequester.requestFocus() }
+    }
+
+    LaunchedEffect(state.damageFlashTick) {
+        if (state.damageFlashTick > 0) {
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        }
+    }
+
+    LaunchedEffect(state.phase) {
+        if (state.phase == GamePhase.VICTORY) {
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        }
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(CyberVoid)
+            .focusRequester(focusRequester)
+            .focusable()
+            .onPreviewKeyEvent { event ->
+                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                when (event.key) {
+                    Key.W, Key.DirectionUp -> {
+                        viewModel.onDirectionInput(Direction.UP)
+                        true
+                    }
+                    Key.S, Key.DirectionDown -> {
+                        viewModel.onDirectionInput(Direction.DOWN)
+                        true
+                    }
+                    Key.A, Key.DirectionLeft -> {
+                        viewModel.onDirectionInput(Direction.LEFT)
+                        true
+                    }
+                    Key.D, Key.DirectionRight -> {
+                        viewModel.onDirectionInput(Direction.RIGHT)
+                        true
+                    }
+                    Key.R -> {
+                        viewModel.restartCurrentSeed()
+                        true
+                    }
+                    else -> false
+                }
+            },
+    ) {
+        // Subtle generated cyberpunk circuit backdrop
+        Image(
+            painter = painterResource(id = R.drawable.img_cyber_bg),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .fillMaxSize()
+                .alpha(0.32f),
+        )
+
+        // Atmospheric radial vignette tint
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            Color(0xB8090D16),
+                            Color(0x88090D16),
+                            Color(0xE0090D16),
+                        )
+                    )
+                )
+        )
+
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+        ) {
+            val isWide = maxWidth >= 680.dp
+
+            if (isWide) {
+                WideCommandDeckLayout(
+                    state = state,
+                    viewModel = viewModel,
+                    onTapFeedback = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) },
+                )
+            } else {
+                CompactHandheldLayout(
+                    state = state,
+                    viewModel = viewModel,
+                    onTapFeedback = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) },
+                )
+            }
+        }
+
+        AnimatedVisibility(
+            visible = state.showGuide,
+            enter = fadeIn() + scaleIn(initialScale = 0.94f),
+            exit = fadeOut() + scaleOut(targetScale = 0.96f),
+        ) {
+            HowToPlayModal(onDismiss = { viewModel.setGuideVisible(false) })
+        }
+
+        AnimatedVisibility(
+            visible = state.phase == GamePhase.VICTORY,
+            enter = fadeIn() + scaleIn(initialScale = 0.93f),
+            exit = fadeOut(),
+        ) {
+            VictoryOverlay(
+                state = state,
+                onNextSector = viewModel::advanceNextSector,
+                onReplaySeed = viewModel::restartCurrentSeed,
+            )
+        }
+
+        AnimatedVisibility(
+            visible = state.phase == GamePhase.DEFEAT,
+            enter = fadeIn() + scaleIn(initialScale = 0.93f),
+            exit = fadeOut(),
+        ) {
+            DefeatOverlay(
+                state = state,
+                onRetrySeed = viewModel::restartCurrentSeed,
+                onNewSeed = viewModel::startNewSeed,
+            )
+        }
+    }
+}
+
+@Composable
+private fun CompactHandheldLayout(
+    state: SignalHackUiState,
+    viewModel: SignalHackViewModel,
+    onTapFeedback: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState()),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        TopBrandBar(
+            seedCode = state.seedCode,
+            isMuted = state.isMuted,
+            onToggleMute = viewModel::toggleMute,
+            onOpenGuide = { viewModel.setGuideVisible(true) },
+        )
+
+        TelemetryStrip(
+            level = state.level,
+            integrity = state.integrity,
+            maxIntegrity = state.maxIntegrity,
+            turns = state.turn,
+        )
+
+        StatusBanner(
+            message = state.statusMessage,
+            tone = state.statusTone,
+        )
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f, fill = false),
+            contentAlignment = Alignment.Center,
+        ) {
+            TacticalGrid(
+                state = state,
+                onTileTap = { pos ->
+                    onTapFeedback()
+                    viewModel.onTileTapped(pos)
+                },
+                modifier = Modifier.widthIn(max = 460.dp),
+            )
+        }
+
+        OverclockActionBar(
+            state = state,
+            onEmpClick = {
+                onTapFeedback()
+                viewModel.toggleEmpFreeze()
+            },
+            onPhaseClick = {
+                onTapFeedback()
+                viewModel.togglePhaseShift()
+            },
+            modifier = Modifier.widthIn(max = 460.dp),
+        )
+
+        UtilityActionRow(
+            firewallsTotal = state.firewallsTotal,
+            sentinelCount = state.sentinelCount,
+            onRestart = viewModel::restartCurrentSeed,
+            onNewSeed = viewModel::startNewSeed,
+            modifier = Modifier.widthIn(max = 460.dp),
+        )
+
+        CompactLegendRow(
+            modifier = Modifier
+                .widthIn(max = 460.dp)
+                .padding(top = 2.dp, bottom = 6.dp),
+        )
+    }
+}
+
+@Composable
+private fun WideCommandDeckLayout(
+    state: SignalHackUiState,
+    viewModel: SignalHackViewModel,
+    onTapFeedback: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxSize(),
+        horizontalArrangement = Arrangement.spacedBy(20.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // Left: Large centered 6x6 tactical grid
+        Box(
+            modifier = Modifier
+                .weight(1.15f)
+                .fillMaxHeight(),
+            contentAlignment = Alignment.Center,
+        ) {
+            TacticalGrid(
+                state = state,
+                onTileTap = { pos ->
+                    onTapFeedback()
+                    viewModel.onTileTapped(pos)
+                },
+                modifier = Modifier.widthIn(max = 520.dp),
+            )
+        }
+
+        // Right: Command deck HUD, abilities, seed controls & signal log
+        Column(
+            modifier = Modifier
+                .weight(0.85f)
+                .fillMaxHeight()
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            TopBrandBar(
+                seedCode = state.seedCode,
+                isMuted = state.isMuted,
+                onToggleMute = viewModel::toggleMute,
+                onOpenGuide = { viewModel.setGuideVisible(true) },
+            )
+            TelemetryStrip(
+                level = state.level,
+                integrity = state.integrity,
+                maxIntegrity = state.maxIntegrity,
+                turns = state.turn,
+            )
+            StatusBanner(
+                message = state.statusMessage,
+                tone = state.statusTone,
+            )
+            OverclockActionBar(
+                state = state,
+                onEmpClick = {
+                    onTapFeedback()
+                    viewModel.toggleEmpFreeze()
+                },
+                onPhaseClick = {
+                    onTapFeedback()
+                    viewModel.togglePhaseShift()
+                },
+            )
+            UtilityActionRow(
+                firewallsTotal = state.firewallsTotal,
+                sentinelCount = state.sentinelCount,
+                onRestart = viewModel::restartCurrentSeed,
+                onNewSeed = viewModel::startNewSeed,
+            )
+            CompactLegendRow()
+            SignalLogCard(lines = state.recentLog)
+            Spacer(modifier = Modifier.height(4.dp))
+        }
+    }
+}
+
+@Composable
+private fun SignalLogCard(lines: List<String>) {
+    val shape = RoundedCornerShape(12.dp)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(CyberSurface.copy(alpha = 0.78f))
+            .border(1.dp, CyberGridBorder, shape)
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(
+            text = "SIGNAL LOG",
+            style = MaterialTheme.typography.labelSmall,
+            color = NeonCyan.copy(alpha = 0.85f),
+        )
+        lines.forEachIndexed { idx, line ->
+            Text(
+                text = "> $line",
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                color = if (idx == 0) TextSecondary else TextMuted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
